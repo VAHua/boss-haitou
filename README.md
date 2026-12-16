@@ -4,7 +4,7 @@
 >
 > 上传简历 → AI 提炼亮点 → 精准筛选岗位 → 智能沟通跟进 → 投递数据复盘。把重复繁琐的事交给工具，把时间留给面试和选择。
 
-- **当前版本**：2.9.1.0
+- **当前版本**：2.9.2.0
 - **作者**：VAH
 - **许可证**：Copyright (c) 2026 VAH. All Rights Reserved.（保留所有权利）
 - **适用站点**：`https://www.zhipin.com/web/*`
@@ -15,8 +15,8 @@
 
 ### 同系列脚本
 
-- **AI-BOSS海投助手**（本项目）：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) · [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
-- **AI-智联海投助手**（智联招聘）：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) · [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
+- **AI-BOSS海投助手**（本项目）：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611004-ai-boss%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) · [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9655)
+- **AI-智联海投助手**（智联招聘）：[Greasy Fork](https://greasyfork.org/zh-CN/scripts/611163-ai-%E6%99%BA%E8%81%94%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B) · [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/9670)
 
 ### Xposed 模块
 
@@ -473,6 +473,11 @@ Copyright (c) 2026 VAH. All Rights Reserved.
 ---
 
 ## 更新日志
+
+### 2.9.2.0
+
+- 更新友情链接页面中的 Greasy Fork 脚本页面地址为最新链接
+- 同步更新扩展版与脚本文档
 
 ### 2.9.1.0
 
