@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-BOSS海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.3.2
+// @version      2.9.4.0
 // @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -347,7 +347,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.3.2",
+    version: "2.9.4.0",
     copyright: "© 2026 VAH",
   };
 
@@ -1050,6 +1050,38 @@
   font-size: 11px;
   line-height: 1.55;
   color: var(--bhp-text-3);
+}
+.bhp-location-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.bhp-location-row > .bhp-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bhp-location-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  user-select: none;
+}
+.bhp-location-order-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bhp-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bhp-location-order .toggle-container {
+  flex-shrink: 0;
+}
+.bhp-location-order-hint {
+  margin-top: 2px;
+  line-height: 1.5;
 }
 
 /* ============ 按钮 ============ */
@@ -8669,6 +8701,7 @@
     excludeKeywords: [],
     detailExcludeKeywords: [],
     locationKeywords: [],
+    locationOrderEnabled: true,
     salaryMin: null,
     salaryMax: null,
 
@@ -8793,6 +8826,7 @@
     excludeInput: null,
     detailExcludeInput: null,
     locationInput: null,
+    locationOrderInput: null,
     salaryMinInput: null,
     salaryMaxInput: null,
     statValues: null,
@@ -8822,6 +8856,9 @@
           exclude: elements.excludeInput?.value || "",
           detailExclude: elements.detailExcludeInput?.value || "",
           location: elements.locationInput?.value || "",
+          locationOrder: elements.locationOrderInput
+            ? !!elements.locationOrderInput.checked
+            : true,
           salaryMin: elements.salaryMinInput?.value || "",
           salaryMax: elements.salaryMaxInput?.value || "",
         })
@@ -11222,9 +11259,9 @@
         "如：销售，外包"
       );
       const locationFilterCol = this._createInputControl(
-        "工作地区",
+        "目标地区",
         "location-filter",
-        "如：四川，成都"
+        "如：成都，重庆，昆明"
       );
       const salaryMinCol = this._createInputControl(
         "薪资下限（K）",
@@ -11255,6 +11292,43 @@
       locationFilterCol.classList.add("is-full");
       detailExcludeCol.classList.add("is-full");
 
+      const locationInputEl = locationFilterCol.querySelector("input");
+      const locationInputRow = document.createElement("div");
+      locationInputRow.className = "bhp-location-row";
+
+      const locationOrderToggle = createToggleSwitch(
+        "location-order",
+        preferences.locationOrder !== false,
+        (checked) => {
+          state.locationOrderEnabled = !!checked;
+          saveFilterPreferences();
+        }
+      );
+      locationOrderToggle.classList.add("bhp-location-order-toggle");
+      const locationOrderText = document.createElement("span");
+      locationOrderText.className = "bhp-location-order-text";
+      locationOrderText.textContent = "按地区顺序";
+      locationOrderText.title = "开启后按地区填写顺序逐地区投递";
+      locationOrderText.addEventListener("click", () => {
+        const switchEl = locationOrderToggle.querySelector(".toggle-switch");
+        if (switchEl) switchEl.click();
+      });
+      const locationOrderWrap = document.createElement("div");
+      locationOrderWrap.className = "bhp-location-order";
+      locationOrderWrap.append(locationOrderText, locationOrderToggle);
+
+      locationFilterCol.insertBefore(locationInputRow, locationInputEl);
+      locationInputRow.append(locationInputEl, locationOrderWrap);
+
+      elements.locationOrderInput = locationOrderToggle.querySelector(
+        'input[type="checkbox"]'
+      );
+      const locationOrderHint = document.createElement("div");
+      locationOrderHint.className = "bhp-field-hint bhp-location-order-hint";
+      locationOrderHint.textContent =
+        "开启后按填写顺序逐地区投递：例如填写「成都，重庆，昆明」，会先投完成都的全部匹配岗位，再投重庆，最后投昆明；关闭则按页面原顺序投递。";
+      locationFilterCol.append(locationOrderHint);
+
       elements.includeInput = includeFilterCol.querySelector("input");
       elements.excludeInput = excludeFilterCol.querySelector("input");
       elements.locationInput = locationFilterCol.querySelector("input");
@@ -11269,6 +11343,9 @@
       elements.includeInput.value = preferences.include || "";
       elements.excludeInput.value = preferences.exclude || "";
       elements.locationInput.value = preferences.location || "";
+      state.locationOrderEnabled = elements.locationOrderInput
+        ? !!elements.locationOrderInput.checked
+        : preferences.locationOrder !== false;
       elements.salaryMinInput.value = preferences.salaryMin || "";
       elements.salaryMaxInput.value = preferences.salaryMax || "";
       elements.detailExcludeInput.value = preferences.detailExclude || "";
@@ -16727,6 +16804,38 @@
       });
     },
 
+    sortJobListByLocationOrder() {
+      if (
+        !state.locationOrderEnabled ||
+        !Array.isArray(state.locationKeywords) ||
+        state.locationKeywords.length === 0 ||
+        !Array.isArray(state.jobList) ||
+        state.jobList.length === 0
+      ) {
+        return null;
+      }
+
+      const entries = state.jobList.map((card, index) => {
+        const addressText = card.__bhpLocationText || "";
+        let regionIndex = state.locationKeywords.findIndex((keyword) =>
+          locationMatches(keyword, addressText)
+        );
+        if (regionIndex < 0) regionIndex = state.locationKeywords.length;
+        return { card, index, regionIndex };
+      });
+
+      // 先按目标地区填写顺序分组，同一地区内保持页面原有岗位顺序
+      entries.sort(
+        (a, b) => a.regionIndex - b.regionIndex || a.index - b.index
+      );
+      state.jobList = entries.map((entry) => entry.card);
+
+      return state.locationKeywords.map((keyword, index) => ({
+        keyword,
+        count: entries.filter((entry) => entry.regionIndex === index).length,
+      }));
+    },
+
     async processJobList() {
       const activeStatusFilter = state.activation.isActivated
         ? settings.recruiterActivityStatus
@@ -16805,6 +16914,7 @@
           }
 
           const addressText = apiInfo?.locationText || cardAddress;
+          card.__bhpLocationText = addressText;
           const salaryText = apiInfo?.salary || cardSalary;
           const apiActiveTime = apiInfo?.activeText || "";
           const prefilterSource =
@@ -16890,6 +17000,8 @@
           return true;
         });
 
+        const locationOrderCounts = this.sortJobListByLocationOrder();
+
         updateDashboard();
 
         if (apiCacheHits > 0 || componentMetaHits > 0) {
@@ -16916,6 +17028,13 @@
         this.log(
           `筛选完成：扫描 ${cards.length} 个，符合条件 ${state.jobList.length} 个`
         );
+        if (locationOrderCounts && locationOrderCounts.length) {
+          this.log(
+            `地区顺序已生效：${locationOrderCounts
+              .map((item) => `${item.keyword} ${item.count} 个`)
+              .join(" → ")}`
+          );
+        }
       }
 
       if (state.currentIndex >= state.jobList.length) {
@@ -18521,6 +18640,9 @@
         elements.detailExcludeInput?.value
       );
       state.locationKeywords = splitKeywords(elements.locationInput?.value);
+      state.locationOrderEnabled = elements.locationOrderInput
+        ? !!elements.locationOrderInput.checked
+        : state.locationOrderEnabled !== false;
       state.salaryMin = parseSalaryInput(elements.salaryMinInput?.value);
       state.salaryMax = parseSalaryInput(elements.salaryMaxInput?.value);
 
@@ -18565,6 +18687,18 @@
           state.detailExcludeKeywords.join("、") || "不限"
         }】`
       );
+      if (state.locationOrderEnabled && state.locationKeywords.length > 0) {
+        Core.log(
+          `地区顺序投递：开启，按「${state.locationKeywords.join(
+            " → "
+          )}」的顺序逐地区投递`
+        );
+      } else if (
+        !state.locationOrderEnabled &&
+        state.locationKeywords.length > 1
+      ) {
+        Core.log("地区顺序投递：关闭，按页面原顺序投递");
+      }
 
       const dailyLimit = getDailyApplyLimit();
       const dailyLog =
