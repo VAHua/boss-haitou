@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-BOSS海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.3.1
+// @version      2.9.3.2
 // @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -347,7 +347,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.3.1",
+    version: "2.9.3.2",
     copyright: "© 2026 VAH",
   };
 
@@ -15973,7 +15973,15 @@
     isLimitText(text) {
       const t = this.normalize(text);
       if (!t) return false;
-      return /今日沟通(人数|次数)?已达上限|沟通(人数|次数)?已达上限|打招呼(人数|次数)?已达上限|投递(人数|次数)?已达上限|今日(沟通|打招呼|投递).{0,6}(上限|已用完)|明天再试|明日再试|操作(过于|太)频繁/.test(
+      if (
+        /今日沟通(人数|次数)?已达上限|沟通(人数|次数)?已达上限|打招呼(人数|次数)?已达上限|投递(人数|次数)?已达上限|今日(沟通|打招呼|投递).{0,6}(上限|已用完)|明天再试|明日再试|操作(过于|太)频繁/.test(
+          t
+        )
+      ) {
+        return true;
+      }
+      // 兼容 BOSS 第一层上限弹窗文案：「你已经和 120 个 BOSS 沟通了」「今日已沟通 120 位 BOSS」等
+      return /(?:和|与)\d+(?:个|位|名|次)?(?:boss|老板)[^。！？!?]{0,16}(?:沟通|聊|打招呼)|(?:沟通|聊过|打招呼)[^。！？!?]{0,12}\d+(?:个|位|名|次)?(?:boss|老板)|(?:今日|今天)已?(?:沟通|打招呼)\d+(?:个|位|名|次)/i.test(
         t
       );
     },
@@ -16128,6 +16136,83 @@
         }
       }
 
+      candidates.sort((a, b) => a.score - b.score);
+      return candidates.length ? candidates[0].el : null;
+    },
+
+    findConfirmButton(root) {
+      if (!root) return null;
+      const confirmTexts = new Set([
+        "好",
+        "好的",
+        "好吧",
+        "知道了",
+        "我知道了",
+        "明白",
+        "明白了",
+        "确定",
+        "确认",
+        "OK",
+        "Ok",
+        "ok",
+      ]);
+      const nodes = [];
+      try {
+        nodes.push(
+          ...root.querySelectorAll(
+            'button, a, [role="button"], .sure-btn, .default-btn, .confirm-btn, [class*="btn"], [class*="Btn"]'
+          )
+        );
+      } catch (e) {
+        // 忽略
+      }
+      // 兜底：部分弹窗按钮由 span / div 绑定点击事件
+      try {
+        nodes.push(...root.querySelectorAll("span, div, p"));
+      } catch (e) {
+        // 忽略
+      }
+
+      const seenNodes = new Set();
+      const seenTargets = new Set();
+      const candidates = [];
+      for (const el of nodes) {
+        if (seenNodes.has(el)) continue;
+        seenNodes.add(el);
+        if (this.isOwnElement(el) || !this.isVisible(el, 6, 6)) continue;
+        const text = this.normalize(
+          el.innerText || el.textContent || el.getAttribute("value") || ""
+        );
+        if (!confirmTexts.has(text)) continue;
+
+        let target = el;
+        try {
+          target =
+            (el.closest &&
+              el.closest(
+                'button, a, [role="button"], .sure-btn, .default-btn, .confirm-btn, [class*="btn"], [class*="Btn"]'
+              )) ||
+            el;
+        } catch (e) {
+          target = el;
+        }
+        if (seenTargets.has(target)) continue;
+        seenTargets.add(target);
+        if (this.isOwnElement(target) || !this.isVisible(target, 6, 6)) {
+          continue;
+        }
+
+        const rect = target.getBoundingClientRect();
+        if (rect.width > 360 || rect.height > 140) continue;
+        const cls =
+          typeof target.className === "string" ? target.className : "";
+        let score = rect.width * rect.height;
+        if (target.tagName === "BUTTON" || target.tagName === "A") {
+          score -= 200000;
+        }
+        if (/sure|confirm|default|primary|ok/i.test(cls)) score -= 100000;
+        candidates.push({ el: target, score });
+      }
       candidates.sort((a, b) => a.score - b.score);
       return candidates.length ? candidates[0].el : null;
     },
@@ -16378,7 +16463,9 @@
     performClose(dialog, limit) {
       this.isHandling = true;
 
-      const closeBtn = this.findCloseButton(dialog);
+      // 每日沟通上限的第一层弹窗通常只有「好」按钮、没有右上角关闭图标，优先点击确认按钮
+      const confirmBtn = limit ? this.findConfirmButton(dialog) : null;
+      const closeBtn = confirmBtn || this.findCloseButton(dialog);
       if (closeBtn) {
         this.safeClick(closeBtn);
       } else {
