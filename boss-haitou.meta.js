@@ -1,0 +1,25 @@
+// ==UserScript==
+// @name         BOSS海投助手
+// @namespace    vah-haitou-assistant
+// @version      2.8.0.0
+// @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
+// @author       VAH
+// @copyright    Copyright (c) 2026 VAH
+// @license      Copyright (c) 2026 VAH. All Rights Reserved.
+// @match        https://www.zhipin.com/web/*
+// @updateURL    https://raw.githubusercontent.com/VAHua/boss-haitou/main/boss-haitou.meta.js
+// @downloadURL  https://raw.githubusercontent.com/VAHua/boss-haitou/main/boss-haitou.user.js
+// @homepageURL  https://github.com/VAHua/boss-haitou
+// @supportURL   https://github.com/VAHua/boss-haitou/issues
+// @grant        GM_xmlhttpRequest
+// @run-at       document-start
+// @icon         https://www.zhipin.com/favicon.ico
+// @connect      *
+// @connect      zhipin.com
+// @connect      spark-api-open.xf-yun.com
+// @connect      leafboss.top
+// @noframes
+// @require      https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js
+// @require      https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js
+// ==/UserScript==
+
