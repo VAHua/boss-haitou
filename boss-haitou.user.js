@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-BOSS海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.4.0
+// @version      2.9.4.1
 // @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -347,7 +347,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.4.0",
+    version: "2.9.4.1",
     copyright: "© 2026 VAH",
   };
 
@@ -16050,14 +16050,16 @@
     isLimitText(text) {
       const t = this.normalize(text);
       if (!t) return false;
-      if (
-        /今日沟通(人数|次数)?已达上限|沟通(人数|次数)?已达上限|打招呼(人数|次数)?已达上限|投递(人数|次数)?已达上限|今日(沟通|打招呼|投递).{0,6}(上限|已用完)|明天再试|明日再试|操作(过于|太)频繁/.test(
-          t
-        )
-      ) {
-        return true;
-      }
-      // 兼容 BOSS 第一层上限弹窗文案：「你已经和 120 个 BOSS 沟通了」「今日已沟通 120 位 BOSS」等
+      // 真正的每日上限 / 风控提示：明确提到沟通上限、已用完，或达到上限后出现的「操作频繁」提示
+      return /(?:操作|请求|访问).{0,6}频繁|频繁.{0,4}(?:操作|请求|访问)|(?:沟通|打招呼|投递).{0,12}(?:上限|已用完|用完)|(?:上限|已用完|用完).{0,12}(?:沟通|打招呼|投递)|(?:今日|今天)(?:沟通|打招呼|投递).{0,8}(?:上限|已用完|用完)/.test(
+        t
+      );
+    },
+
+    isMilestoneText(text) {
+      const t = this.normalize(text);
+      if (!t) return false;
+      // 沟通进度提示（例如「你已经和 120 个 BOSS 沟通了」）：只关闭弹窗，不算达到每日上限，继续投递
       return /(?:和|与)\d+(?:个|位|名|次)?(?:boss|老板)[^。！？!?]{0,16}(?:沟通|聊|打招呼)|(?:沟通|聊过|打招呼)[^。！？!?]{0,12}\d+(?:个|位|名|次)?(?:boss|老板)|(?:今日|今天)已?(?:沟通|打招呼)\d+(?:个|位|名|次)/i.test(
         t
       );
@@ -16100,7 +16102,7 @@
       return null;
     },
 
-    findLimitDialogElement() {
+    findDialogElementByText(predicate) {
       const selectors = [
         ".greet-boss-container",
         ".dialog-con",
@@ -16133,7 +16135,7 @@
           if (this.isOwnElement(el) || !this.isVisible(el)) continue;
 
           const text = el.innerText || el.textContent || "";
-          if (!this.isLimitText(text)) continue;
+          if (typeof predicate !== "function" || !predicate(text)) continue;
 
           const rect = el.getBoundingClientRect();
           const area = rect.width * rect.height;
@@ -16328,6 +16330,7 @@
           (text.includes("继续沟通") ||
             text.includes("留在此页") ||
             this.isLimitText(text) ||
+            this.isMilestoneText(text) ||
             hasClose)
         ) {
           // 继续向上查找，尽量拿到最外层弹窗容器（例如 dialog-wrap 包住 dialog-container）
@@ -16347,7 +16350,11 @@
         const text = this.normalize(
           current.innerText || current.textContent || ""
         );
-        if (text.includes("继续沟通") || this.isLimitText(text)) {
+        if (
+          text.includes("继续沟通") ||
+          this.isLimitText(text) ||
+          this.isMilestoneText(text)
+        ) {
           const rect = current.getBoundingClientRect();
           if (rect.width < window.innerWidth * 0.98) return current;
         }
@@ -16507,13 +16514,15 @@
       }
     },
 
-    finishClose(limit) {
+    finishClose(limit, noticeLabel) {
       this.isHandling = false;
 
       const now = Date.now();
       if (now - this.lastLogAt > 1200) {
         this.lastLogAt = now;
-        const reason = limit ? "每日沟通上限提示" : "继续沟通/留在此页提示";
+        const reason = limit
+          ? "每日沟通上限提示"
+          : noticeLabel || "页面提示弹窗";
         if (typeof Core !== "undefined" && Core.log) {
           Core.log(`已自动关闭 BOSS 弹窗（${reason}），保持在当前页`);
         }
@@ -16537,11 +16546,16 @@
       }
     },
 
-    performClose(dialog, limit) {
+    performClose(dialog, limit, noticeLabel) {
       this.isHandling = true;
 
-      // 每日沟通上限的第一层弹窗通常只有「好」按钮、没有右上角关闭图标，优先点击确认按钮
-      const confirmBtn = limit ? this.findConfirmButton(dialog) : null;
+      // 上限/风控弹窗与沟通进度提示通常只有「好」按钮、没有右上角关闭图标，优先点击确认按钮
+      const allowConfirm =
+        limit ||
+        this.isMilestoneText(
+          (dialog && (dialog.innerText || dialog.textContent)) || ""
+        );
+      const confirmBtn = allowConfirm ? this.findConfirmButton(dialog) : null;
       const closeBtn = confirmBtn || this.findCloseButton(dialog);
       if (closeBtn) {
         this.safeClick(closeBtn);
@@ -16560,10 +16574,10 @@
             ) {
               this.forceHideDialog(dialog);
             }
-            this.finishClose(limit);
+            this.finishClose(limit, noticeLabel);
           }, 250);
         } else {
-          this.finishClose(limit);
+          this.finishClose(limit, noticeLabel);
         }
       }, 450);
     },
@@ -16578,16 +16592,35 @@
           const text = this.normalize(
             dialog.innerText || dialog.textContent || ""
           );
-          this.performClose(dialog, this.isLimitText(text));
+          const limit = this.isLimitText(text);
+          this.performClose(
+            dialog,
+            limit,
+            limit ? "" : "继续沟通/留在此页提示"
+          );
           return true;
         }
       }
 
-      const limitEl = this.findLimitDialogElement();
+      const limitEl = this.findDialogElementByText((text) =>
+        this.isLimitText(text)
+      );
       if (limitEl) {
         const dialog = this.findDialogRoot(limitEl);
         if (dialog) {
           this.performClose(dialog, true);
+          return true;
+        }
+      }
+
+      const milestoneEl = this.findDialogElementByText((text) =>
+        this.isMilestoneText(text)
+      );
+      if (milestoneEl) {
+        const dialog = this.findDialogRoot(milestoneEl);
+        if (dialog) {
+          // 120 次等沟通进度提示：只关闭弹窗并继续投递，不当作每日上限停止海投
+          this.performClose(dialog, false, "沟通进度提示");
           return true;
         }
       }
