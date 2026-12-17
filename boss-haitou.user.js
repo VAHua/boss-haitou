@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-BOSS海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.4.1
+// @version      2.9.4.2
 // @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -347,7 +347,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.4.1",
+    version: "2.9.4.2",
     copyright: "© 2026 VAH",
   };
 
@@ -16148,6 +16148,59 @@
       return best;
     },
 
+    findLimitToastElement() {
+      const selectors = [
+        '[class*="toast"]',
+        '[class*="Toast"]',
+        '[class*="tip"]',
+        '[class*="Tip"]',
+        '[class*="message"]',
+        '[class*="Message"]',
+        '[class*="msg"]',
+        '[class*="Msg"]',
+        '[class*="notice"]',
+        '[class*="Notice"]',
+        '[class*="alert"]',
+        '[class*="Alert"]',
+        '[class*="warn"]',
+        '[class*="Warn"]',
+        '[role="alert"]',
+        '[role="status"]',
+        '[id*="toast"]',
+        '[id*="tip"]',
+        '[id*="message"]',
+      ];
+      const seen = new Set();
+      let best = null;
+      let bestArea = Infinity;
+      for (const selector of selectors) {
+        let nodes;
+        try {
+          nodes = document.querySelectorAll(selector);
+        } catch (e) {
+          continue;
+        }
+        for (const el of nodes) {
+          if (seen.has(el)) continue;
+          seen.add(el);
+          if (this.isOwnElement(el) || !this.isVisible(el, 30, 14)) continue;
+          const text = el.innerText || el.textContent || "";
+          if (!this.isLimitText(text)) continue;
+          const normalized = this.normalize(text);
+          if (!normalized || normalized.length > 80) continue;
+          const rect = el.getBoundingClientRect();
+          // 只匹配小尺寸的提示条 / toast，避免把包含长文本的页面容器误判为风控提示
+          if (rect.width > 720 || rect.height > 220) continue;
+          const area = rect.width * rect.height;
+          if (area < bestArea) {
+            best = el;
+            bestArea = area;
+          }
+        }
+      }
+      return best;
+    },
+
     findCloseButton(root) {
       if (!root) return null;
       const selectors = [
@@ -16514,11 +16567,34 @@
       }
     },
 
-    finishClose(limit, noticeLabel) {
+    triggerLimitStop(noticeText) {
+      const now = Date.now();
+      state.limitReached = true;
+      if (state.limitReached && !state.isRunning && now - this.limitNotifiedAt < 10000) {
+        this.isHandling = false;
+        return true;
+      }
+      const normalized = String(noticeText || "").trim();
+      if (now - this.lastLogAt > 1200) {
+        this.lastLogAt = now;
+        if (typeof Core !== "undefined" && Core.log) {
+          Core.log(
+            normalized
+              ? `检测到 BOSS 风控/上限提示：「${normalized.slice(0, 60)}」，已停止海投`
+              : "检测到 BOSS 操作频繁提示，已停止海投"
+          );
+        }
+      }
+      this.finishClose(true, "", true);
+      return true;
+    },
+
+    finishClose(limit, noticeLabel, skipCloseLog = false) {
       this.isHandling = false;
 
       const now = Date.now();
-      if (now - this.lastLogAt > 1200) {
+      if (limit) state.limitReached = true;
+      if (!skipCloseLog && now - this.lastLogAt > 1200) {
         this.lastLogAt = now;
         const reason = limit
           ? "每日沟通上限提示"
@@ -16548,6 +16624,8 @@
 
     performClose(dialog, limit, noticeLabel) {
       this.isHandling = true;
+      // 同步标记上限，确保调用方在弹窗关闭动画结束前也不会把本次误记为投递成功
+      if (limit) state.limitReached = true;
 
       // 上限/风控弹窗与沟通进度提示通常只有「好」按钮、没有右上角关闭图标，优先点击确认按钮
       const allowConfirm =
@@ -16623,6 +16701,16 @@
           this.performClose(dialog, false, "沟通进度提示");
           return true;
         }
+      }
+
+      // 真正的风控/上限提示常以 toast 形式出现（如「您的操作过于频繁，休息一会再试吧～」），
+      // 没有弹窗容器也没有按钮，需要单独识别并立即停止海投
+      const toastEl = this.findLimitToastElement();
+      if (toastEl) {
+        const text = String(
+          toastEl.innerText || toastEl.textContent || ""
+        ).trim();
+        return this.triggerLimitStop(text);
       }
 
       return false;
@@ -17233,10 +17321,23 @@
             );
             delivered = true;
           } catch (error) {
-            this.log(`接口投递失败：${error.message}，回退到点击方式`);
-            chatBtn.click();
-            await this.handleGreetingModal();
-            delivered = true;
+            const errorMessage = String(error?.message || "请求失败");
+            if (BOSSModalGuard.isLimitText(errorMessage)) {
+              // 接口本身已返回操作频繁/上限提示，不再回退点击，直接停止海投
+              delivered = false;
+              this.log(`接口投递失败：${errorMessage}，已停止海投`);
+              BOSSModalGuard.triggerLimitStop(errorMessage);
+            } else {
+              this.log(`接口投递失败：${errorMessage}，回退到点击方式`);
+              chatBtn.click();
+              await this.handleGreetingModal();
+              delivered = !state.limitReached;
+              if (state.limitReached) {
+                this.log(
+                  `已达到 BOSS 每日沟通上限，停止投递「${currentTitle || "未知职位"}」`
+                );
+              }
+            }
           }
         } else {
           this.log("无法获取securityId，使用点击方式");
@@ -17320,11 +17421,20 @@
 
     async handleGreetingModal() {
       // 优先交给弹窗守护逻辑点击关闭按钮，绝不点击“继续沟通 / 留在此页”按钮，避免被带到聊天页
+      let handledOnce = false;
       for (let i = 0; i < 12; i++) {
         await this.delay(250);
-        if (BOSSModalGuard.isHandling) return;
-        if (BOSSModalGuard.tryClose()) return;
+        if (state.limitReached) return;
+        if (BOSSModalGuard.isHandling) continue;
+        if (BOSSModalGuard.tryClose()) {
+          handledOnce = true;
+          if (state.limitReached) return;
+          // 等待本次弹窗关闭完成，下一轮再检查是否出现第二层提示或操作频繁 toast
+          await this.delay(450);
+          continue;
+        }
         if (!state.isRunning) return;
+        if (handledOnce) return;
       }
     },
 
