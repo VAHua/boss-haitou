@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AI-BOSS海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.6.0
-// @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
+// @version      2.9.7.0
+// @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭、跨城市任务队列与断点续投、风控分级与验证码暂停通知、HR 在线优先与匹配度排序、关键消息提醒与人工接管、日志导出与运行状态
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
 // @license      Copyright (c) 2026 VAH. All Rights Reserved.
@@ -23,4 +23,3 @@
 // @require      https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js
 // @require      https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js
 // ==/UserScript==
-
