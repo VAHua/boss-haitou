@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AI-BOSS海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.6.0
-// @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭
+// @version      2.9.7.0
+// @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、弹窗自动关闭、跨城市任务队列与断点续投、风控分级与验证码暂停通知、HR 在线优先与匹配度排序、关键消息提醒与人工接管、日志导出与运行状态
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
 // @license      Copyright (c) 2026 VAH. All Rights Reserved.
@@ -347,7 +347,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.6.0",
+    version: "2.9.7.0",
     copyright: "© 2026 VAH",
   };
 
@@ -8475,6 +8475,325 @@
   flex-wrap: wrap !important;
   row-gap: 4px !important;
 }
+
+/* ============ 运行状态 / 任务队列 / 人工接管 / 增强筛选 ============ */
+#boss-pro-panel .bhp-console-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+#boss-pro-panel .bhp-console-tools {
+  gap: 4px;
+}
+#boss-pro-panel .bhp-log-search-input {
+  width: 110px;
+}
+#boss-pro-panel .bhp-log-search-input:focus {
+  width: 132px;
+}
+#boss-pro-panel .bhp-log-tool-btn {
+  padding: 0 8px;
+}
+#boss-pro-panel .bhp-run-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.76), rgba(148, 163, 184, 0.1));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 8px 18px -16px rgba(15, 23, 42, 0.45);
+}
+#boss-pro-panel .bhp-run-status-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.2);
+}
+#boss-pro-panel .bhp-run-status.is-running {
+  border-color: rgba(16, 185, 129, 0.28);
+  background: linear-gradient(135deg, rgba(236, 253, 245, 0.9), rgba(var(--primary-rgb), 0.08));
+}
+#boss-pro-panel .bhp-run-status.is-running .bhp-run-status-dot {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  animation: bhpRunPulse 1.6s ease-in-out infinite;
+}
+#boss-pro-panel .bhp-run-status.is-paused,
+#boss-pro-panel .bhp-run-status.is-waiting,
+#boss-pro-panel .bhp-run-status.is-cooldown {
+  border-color: rgba(245, 158, 11, 0.34);
+  background: linear-gradient(135deg, rgba(255, 251, 235, 0.92), rgba(245, 158, 11, 0.1));
+}
+#boss-pro-panel .bhp-run-status.is-paused .bhp-run-status-dot,
+#boss-pro-panel .bhp-run-status.is-waiting .bhp-run-status-dot,
+#boss-pro-panel .bhp-run-status.is-cooldown .bhp-run-status-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+#boss-pro-panel .bhp-run-status.is-error {
+  border-color: rgba(239, 68, 68, 0.32);
+  background: linear-gradient(135deg, rgba(254, 242, 242, 0.92), rgba(239, 68, 68, 0.08));
+}
+#boss-pro-panel .bhp-run-status.is-error .bhp-run-status-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+#boss-pro-panel .bhp-run-status.is-done {
+  border-color: rgba(var(--primary-rgb), 0.28);
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.92), rgba(var(--primary-rgb), 0.1));
+}
+#boss-pro-panel .bhp-run-status.is-done .bhp-run-status-dot {
+  background: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.2);
+}
+#boss-pro-panel .bhp-run-status-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#boss-pro-panel .bhp-run-status-text {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--bhp-text, #0f172a);
+}
+#boss-pro-panel .bhp-run-status-detail {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--bhp-text-3, #64748b);
+  word-break: break-word;
+}
+#boss-pro-panel .bhp-run-status-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--primary-color);
+  background: rgba(var(--primary-rgb), 0.12);
+  border: 1px solid rgba(var(--primary-rgb), 0.16);
+  white-space: nowrap;
+}
+#boss-pro-panel .bhp-run-status.is-error .bhp-run-status-badge {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.18);
+}
+#boss-pro-panel .bhp-run-status.is-paused .bhp-run-status-badge,
+#boss-pro-panel .bhp-run-status.is-waiting .bhp-run-status-badge,
+#boss-pro-panel .bhp-run-status.is-cooldown .bhp-run-status-badge {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.2);
+}
+@keyframes bhpRunPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.22); opacity: 0.72; }
+}
+#boss-pro-panel .bhp-filter-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 8px;
+  margin-top: 10px;
+}
+#boss-pro-panel .bhp-option-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.52);
+}
+#boss-pro-panel .bhp-option-switch .toggle-container {
+  margin: 0;
+  gap: 0;
+}
+#boss-pro-panel .bhp-option-switch-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bhp-text-2, #334155);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+#boss-pro-panel .bhp-queue-panel {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--primary-rgb), 0.16);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(var(--primary-rgb), 0.06));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+#boss-pro-panel .bhp-queue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#boss-pro-panel .bhp-queue-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bhp-text, #0f172a);
+}
+#boss-pro-panel .bhp-queue-summary {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--primary-color);
+  background: rgba(var(--primary-rgb), 0.1);
+  padding: 2px 7px;
+  border-radius: 999px;
+  line-height: 1.4;
+}
+#boss-pro-panel .bhp-queue-summary.is-waiting {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.15);
+}
+#boss-pro-panel .bhp-queue-summary.is-done {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.14);
+}
+#boss-pro-panel .bhp-queue-reset {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  color: var(--bhp-text-3, #64748b);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#boss-pro-panel .bhp-queue-reset:hover {
+  color: #dc2626;
+}
+#boss-pro-panel .bhp-queue-reset:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#boss-pro-panel .bhp-queue-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+#boss-pro-panel .bhp-queue-empty {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--bhp-text-3, #64748b);
+}
+#boss-pro-panel .bhp-queue-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.64);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+#boss-pro-panel .bhp-queue-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex: 0 0 auto;
+}
+#boss-pro-panel .bhp-queue-chip-name {
+  font-weight: 800;
+  color: var(--bhp-text, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+#boss-pro-panel .bhp-queue-chip-meta {
+  color: var(--bhp-text-3, #64748b);
+  white-space: nowrap;
+}
+#boss-pro-panel .bhp-queue-chip.is-current {
+  border-color: rgba(var(--primary-rgb), 0.34);
+  background: rgba(var(--primary-rgb), 0.08);
+  box-shadow: 0 4px 12px -10px rgba(var(--primary-rgb), 0.7);
+}
+#boss-pro-panel .bhp-queue-chip.is-current .bhp-queue-chip-dot {
+  background: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.18);
+}
+#boss-pro-panel .bhp-queue-chip.is-done .bhp-queue-chip-dot {
+  background: #10b981;
+}
+#boss-pro-panel .bhp-queue-chip.is-waiting {
+  border-color: rgba(245, 158, 11, 0.36);
+  background: rgba(255, 251, 235, 0.82);
+}
+#boss-pro-panel .bhp-queue-chip.is-waiting .bhp-queue-chip-dot {
+  background: #f59e0b;
+}
+#boss-pro-panel .bhp-queue-chip.is-waiting .bhp-queue-chip-meta {
+  color: #b45309;
+  font-weight: 700;
+}
+#boss-pro-panel .bhp-queue-hint {
+  margin-top: 7px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--bhp-text-3, #64748b);
+}
+#boss-pro-panel .bhp-takeover-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--primary-rgb), 0.16);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(var(--primary-rgb), 0.06));
+}
+#boss-pro-panel .bhp-takeover-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--bhp-text-2, #334155);
+  font-weight: 600;
+  word-break: break-word;
+}
+#boss-pro-panel .bhp-takeover-status.is-taken {
+  color: #b45309;
+}
+#boss-pro-panel .bhp-takeover-btn {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 9px;
+  padding: 6px 9px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  cursor: pointer;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--bhp-primary-2) 100%);
+  box-shadow: 0 5px 12px -8px rgba(var(--primary-rgb), 0.65);
+  white-space: nowrap;
+}
+#boss-pro-panel .bhp-takeover-btn.is-taken {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow: none;
+}
 `;
 
   // 省级行政区 -> 地级行政区（用于「输入省份也能匹配到省内城市」）
@@ -8857,12 +9176,23 @@
     isRunning: false,
     currentIndex: 0,
     limitReached: false,
+    riskPause: null,
+    riskPending: "",
+    queueActiveCity: "",
+    queueWaitingCity: "",
 
     includeKeywords: [],
     excludeKeywords: [],
     detailExcludeKeywords: [],
+    companyIncludeKeywords: [],
+    companyExcludeKeywords: [],
+    tagIncludeKeywords: [],
+    tagExcludeKeywords: [],
     locationKeywords: [],
     locationOrderEnabled: true,
+    resumeEnabled: true,
+    onlineFirst: true,
+    matchSortEnabled: true,
     salaryMin: null,
     salaryMax: null,
 
@@ -8916,6 +9246,9 @@
       imageResumeData: localStorage.getItem("imageResumeData") || null,
       communicationMode:
         localStorage.getItem("communicationMode") || "new-only",
+      desktopNotify: localStorage.getItem("desktopNotify") !== "false",
+      autoTakeoverOnKeyMessage:
+        localStorage.getItem("autoTakeoverOnKeyMessage") !== "false",
       recruiterActivityStatus: getStoredJSON(
         "recruiterActivityStatus",
         ["不限"]
@@ -8986,14 +9319,36 @@
     includeInput: null,
     excludeInput: null,
     detailExcludeInput: null,
+    companyIncludeInput: null,
+    companyExcludeInput: null,
+    tagIncludeInput: null,
+    tagExcludeInput: null,
     locationInput: null,
     locationOrderInput: null,
+    resumeEnabledInput: null,
+    onlineFirstInput: null,
+    matchSortInput: null,
     salaryMinInput: null,
     salaryMaxInput: null,
     statValues: null,
     dailyApplyText: null,
     apiCacheText: null,
     miniIcon: null,
+    logSearchInput: null,
+    logCopyBtn: null,
+    logExportBtn: null,
+    logExpandBtn: null,
+    logConsoleState: null,
+    runStatusBar: null,
+    runStatusText: null,
+    runStatusDetail: null,
+    runStatusBadge: null,
+    queuePanel: null,
+    queueList: null,
+    queueSummary: null,
+    queueResetBtn: null,
+    takeoverStatusText: null,
+    takeoverBtn: null,
   };
 
   const FILTER_STORAGE_KEY = "jobFilterPreferences";
@@ -9002,7 +9357,10 @@
 
   const loadFilterPreferences = () => {
     try {
-      return JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY) || "{}");
+      const parsed = JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY) || "{}");
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
     } catch (e) {
       return {};
     }
@@ -9016,10 +9374,23 @@
           include: elements.includeInput?.value || "",
           exclude: elements.excludeInput?.value || "",
           detailExclude: elements.detailExcludeInput?.value || "",
+          companyInclude: elements.companyIncludeInput?.value || "",
+          companyExclude: elements.companyExcludeInput?.value || "",
+          tagInclude: elements.tagIncludeInput?.value || "",
+          tagExclude: elements.tagExcludeInput?.value || "",
           location: elements.locationInput?.value || "",
           locationOrder: elements.locationOrderInput
             ? !!elements.locationOrderInput.checked
             : true,
+          resume: elements.resumeEnabledInput
+            ? !!elements.resumeEnabledInput.checked
+            : state.resumeEnabled !== false,
+          onlineFirst: elements.onlineFirstInput
+            ? !!elements.onlineFirstInput.checked
+            : state.onlineFirst !== false,
+          matchSort: elements.matchSortInput
+            ? !!elements.matchSortInput.checked
+            : state.matchSortEnabled !== false,
           salaryMin: elements.salaryMinInput?.value || "",
           salaryMax: elements.salaryMaxInput?.value || "",
         })
@@ -9103,6 +9474,447 @@
       size = 0;
     }
     elements.apiCacheText.textContent = `接口缓存：${size} 个岗位（用于提前筛选 HR 状态/薪资）`;
+  }
+
+  function isChatRunContext() {
+    try {
+      return (
+        typeof UI !== "undefined" &&
+        UI.currentPageType === UI.PAGE_TYPES.CHAT
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function formatRemainDuration(ms) {
+    const totalSeconds = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(
+      2,
+      "0"
+    )}`;
+  }
+
+  function updateRunControlButton() {
+    const btn = elements.controlBtn;
+    if (!btn) return;
+    const chat = isChatRunContext();
+    if (state.isRunning) {
+      btn.textContent = chat ? "停止智能聊天" : "停止海投";
+      btn.classList.add("is-running");
+      return;
+    }
+    btn.classList.remove("is-running");
+    const pause = state.riskPause;
+    if (chat) {
+      if (pause && pause.requiresManual) {
+        btn.textContent = "验证后继续聊天";
+      } else if (pause && pause.level === "cooldown") {
+        btn.textContent = "冷却中 · 点击继续";
+      } else {
+        btn.textContent = "开始智能聊天";
+      }
+      return;
+    }
+    if (pause && pause.level === "daily_limit") {
+      btn.textContent = "今日已达上限";
+    } else if (pause && pause.requiresManual) {
+      btn.textContent = "验证后继续海投";
+    } else if (pause && pause.level === "cooldown") {
+      btn.textContent = "冷却中 · 点击继续";
+    } else if (TaskQueue.getWaitingCity()) {
+      btn.textContent = `继续海投 · ${TaskQueue.getWaitingCity()}`;
+    } else if (TaskQueue.canResume()) {
+      btn.textContent = "继续海投";
+    } else {
+      btn.textContent = "启动海投";
+    }
+  }
+
+  function renderQueuePanel() {
+    if (!elements.queuePanel) return;
+    const tasks = TaskQueue.getTasks();
+    const savedSummary = TaskQueue.getSummary();
+    const waitingCity = TaskQueue.getWaitingCity();
+    const completed = TaskQueue.isCompleted();
+    let summaryText = "待开始";
+    let summaryState = "idle";
+    if (completed) {
+      summaryText = `已完成 ${savedSummary.doneTasks}/${savedSummary.totalTasks} 个任务`;
+      summaryState = "done";
+    } else if (waitingCity) {
+      summaryText = `等待切换到「${waitingCity}」`;
+      summaryState = "waiting";
+    } else if (savedSummary.activeTask) {
+      summaryText = `当前「${savedSummary.activeTask.name}」· ${savedSummary.doneTasks}/${savedSummary.totalTasks} 已完成`;
+      summaryState = "active";
+    }
+    if (elements.queueSummary) {
+      elements.queueSummary.textContent = summaryText;
+      elements.queueSummary.className = `bhp-queue-summary is-${summaryState}`;
+    }
+    if (elements.queueResetBtn) {
+      elements.queueResetBtn.disabled = !!state.isRunning;
+      elements.queueResetBtn.title = state.isRunning
+        ? "请先停止海投再重置队列"
+        : "清空任务队列与断点进度";
+    }
+    const list = elements.queueList;
+    if (!list) return;
+    list.innerHTML = "";
+    if (!tasks.length) {
+      const empty = document.createElement("div");
+      empty.className = "bhp-queue-empty";
+      empty.textContent =
+        "点击「启动海投」后自动生成任务；按地区顺序逐个城市投递并保存断点。";
+      list.appendChild(empty);
+      return;
+    }
+    tasks.forEach((task) => {
+      const chip = document.createElement("div");
+      const isCurrent =
+        !completed && savedSummary.activeTask && savedSummary.activeTask.id === task.id;
+      chip.className = `bhp-queue-chip is-${task.status}${
+        isCurrent ? " is-current" : ""
+      }${waitingCity && task.city === waitingCity && isCurrent ? " is-waiting" : ""}`;
+      const dot = document.createElement("span");
+      dot.className = "bhp-queue-chip-dot";
+      const name = document.createElement("span");
+      name.className = "bhp-queue-chip-name";
+      name.textContent = task.name;
+      const meta = document.createElement("span");
+      meta.className = "bhp-queue-chip-meta";
+      const counts = task.counts || {};
+      if (isCurrent && waitingCity) {
+        meta.textContent = "待切换城市";
+      } else if (task.status === "done") {
+        meta.textContent = `完成 · 成功 ${counts.success || 0}`;
+      } else if (isCurrent) {
+        meta.textContent = `成功 ${counts.success || 0} · 跳过 ${
+          counts.skipped || 0
+        }`;
+      } else {
+        meta.textContent = "排队中";
+      }
+      chip.append(dot, name, meta);
+      list.appendChild(chip);
+    });
+  }
+
+  function getRunStatusInfo() {
+    const chat = isChatRunContext();
+    const pause = state.riskPause;
+    const summary = TaskQueue.getSummary();
+    const activeTask = TaskQueue.getActiveTask();
+    const waitingCity = !chat ? TaskQueue.getWaitingCity() : "";
+    const takeoverCount = TakeoverManager.count();
+    let status = "idle";
+    let main = "未运行";
+    let detail = "配置筛选条件后点击启动";
+    let badge = "就绪";
+
+    if (state.isRunning) {
+      status = "running";
+      if (chat) {
+        main = "智能聊天运行中";
+        const info =
+          typeof Core !== "undefined" && Core.getCurrentChatInfo
+            ? Core.getCurrentChatInfo()
+            : {};
+        detail = `当前会话：${info.hrName || "识别中"}${
+          info.company ? ` · ${info.company}` : ""
+        } · ${settings.autoReply ? "AI 自动回复" : "基础流程"}`;
+      } else {
+        main = "海投运行中";
+        const total = Array.isArray(state.jobList) ? state.jobList.length : 0;
+        const currentCard =
+          total > 0
+            ? state.jobList[Math.min(state.currentIndex, total - 1)]
+            : null;
+        const currentTitle = currentCard
+          ? (
+              currentCard.querySelector?.(
+                ".job-name, .job-card__name, .job-card__title-main"
+              )?.textContent || ""
+            )
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 18)
+          : "";
+        const parts = [];
+        if (activeTask) parts.push(`任务「${activeTask.name}」`);
+        if (total > 0) {
+          parts.push(
+            `进度 ${Math.min(state.currentIndex + 1, total)}/${total}`
+          );
+        } else {
+          parts.push("正在筛选当前页面岗位");
+        }
+        if (currentTitle) parts.push(currentTitle);
+        detail = parts.join(" · ");
+      }
+      badge = "运行中";
+    } else if (pause) {
+      if (pause.level === "daily_limit") {
+        status = "error";
+        main = "已停止 · 达到每日上限";
+        detail = pause.reason || "请明天再试，断点进度已保存";
+        badge = "每日上限";
+      } else if (pause.requiresManual) {
+        status = "paused";
+        main =
+          pause.level === "captcha"
+            ? "已暂停 · 等待完成验证码/安全验证"
+            : "已暂停 · 账号安全风控";
+        detail = `${
+          pause.reason ? `提示：${pause.reason} · ` : ""
+        }请人工处理后在页面完成验证，再点击继续`;
+        badge = pause.label || "需人工处理";
+      } else if (pause.level === "cooldown") {
+        const remaining = Math.max(0, (pause.resumeAt || 0) - Date.now());
+        status = "cooldown";
+        main = "已暂停 · 临时操作频繁冷却中";
+        detail =
+          remaining > 0
+            ? `约 ${formatRemainDuration(
+                remaining
+              )} 后自动继续，也可手动点击继续`
+            : "冷却即将结束，准备自动继续";
+        badge = "临时冷却";
+      }
+    } else if (!chat && waitingCity) {
+      status = "waiting";
+      main = `等待切换到「${waitingCity}」`;
+      detail = "请将页面城市切换为该城市后点击「继续海投」，断点进度已保存";
+      badge = "等待切换城市";
+    } else if (!chat && summary.completed) {
+      status = "done";
+      main = "任务队列已完成";
+      detail = `成功 ${summary.success} · 跳过 ${summary.skipped} · 失败 ${summary.failed}`;
+      badge = "已完成";
+    } else if (!chat && TaskQueue.canResume()) {
+      status = "paused";
+      main = "已暂停 · 可断点续投";
+      detail = `已保存进度：成功 ${summary.success}，跳过 ${summary.skipped}${
+        activeTask ? ` · 当前任务「${activeTask.name}」` : ""
+      }`;
+      badge = "断点已保存";
+    } else if (chat) {
+      detail = "点击「开始智能聊天」监控 HR 消息";
+    }
+
+    if (takeoverCount > 0) {
+      detail += `${detail ? " · " : ""}人工接管 ${takeoverCount} 个会话`;
+    }
+    return { status, main, detail, badge };
+  }
+
+  function updateRunStatus() {
+    const info = getRunStatusInfo();
+    if (elements.runStatusBar) {
+      elements.runStatusBar.className = `bhp-run-status is-${info.status}`;
+      elements.runStatusBar.dataset.status = info.status;
+    }
+    if (elements.runStatusText) elements.runStatusText.textContent = info.main;
+    if (elements.runStatusDetail) {
+      elements.runStatusDetail.textContent = info.detail;
+    }
+    if (elements.runStatusBadge) {
+      elements.runStatusBadge.textContent = info.badge;
+    }
+    if (elements.logConsoleState) {
+      const dotState = state.isRunning
+        ? "运行中"
+        : state.riskPause
+        ? "已暂停"
+        : TaskQueue.getWaitingCity()
+        ? "等待切换"
+        : "本地运行";
+      elements.logConsoleState.innerHTML = `<i></i>${dotState}`;
+    }
+    updateTakeoverUI();
+  }
+
+  function updateTakeoverUI() {
+    const statusEl = elements.takeoverStatusText;
+    const btn = elements.takeoverBtn;
+    if (!statusEl && !btn) return;
+    let hrKey = "";
+    let displayName = "";
+    try {
+      const info =
+        typeof Core !== "undefined" && Core.getCurrentChatInfo
+          ? Core.getCurrentChatInfo()
+          : {};
+      hrKey = String(
+        info.hrKey || Core.currentMonitoredHR || ""
+      ).toLowerCase();
+      displayName = [info.hrName, info.company].filter(Boolean).join(" · ");
+    } catch (e) {
+      hrKey = "";
+    }
+    const record = hrKey ? TakeoverManager.get(hrKey) : null;
+    const isTaken = !!record;
+    if (statusEl) {
+      if (!hrKey) {
+        statusEl.textContent = "人工接管：打开会话后可接管当前 HR";
+        statusEl.className = "bhp-takeover-status";
+      } else if (isTaken) {
+        const alertText = record.lastAlert
+          ? ` · 最近提醒：${record.lastAlert.label}「${String(
+              record.lastAlert.message || ""
+            ).slice(0, 22)}」`
+          : "";
+        statusEl.textContent = `人工接管中 · 已暂停自动回复${
+          record.reason ? `（${record.reason}）` : ""
+        }${alertText}`;
+        statusEl.className = "bhp-takeover-status is-taken";
+        statusEl.title = record.lastAlert?.message || record.message || "";
+      } else {
+        statusEl.textContent = `自动回复中${
+          displayName ? ` · ${displayName}` : ""
+        } · 关键消息会提醒并转人工接管`;
+        statusEl.className = "bhp-takeover-status";
+        statusEl.title = "";
+      }
+    }
+    if (btn) {
+      btn.textContent = !hrKey
+        ? "接管当前会话"
+        : isTaken
+        ? "恢复 AI 自动回复"
+        : "人工接管当前会话";
+      btn.classList.toggle("is-taken", isTaken);
+      btn.title = !hrKey
+        ? "请先打开一个 HR 会话"
+        : isTaken
+        ? "解除当前会话的人工接管，恢复自动回复"
+        : "暂停当前会话的自动回复，由你人工跟进";
+    }
+  }
+
+  function toggleCurrentChatTakeover() {
+    if (typeof Core === "undefined") return false;
+    const info = Core.getCurrentChatInfo ? Core.getCurrentChatInfo() : {};
+    const hrKey = String(
+      info.hrKey || Core.currentMonitoredHR || ""
+    ).toLowerCase();
+    if (!hrKey) {
+      if (typeof showNotification === "function") {
+        showNotification("未识别到当前会话，请先打开一个 HR 对话", "error");
+      }
+      return false;
+    }
+    const label = [info.hrName, info.company].filter(Boolean).join(" · ");
+    if (TakeoverManager.isTakenOver(hrKey)) {
+      TakeoverManager.release(hrKey);
+      Core.log(`已解除人工接管并恢复自动回复：${label || hrKey}`);
+      if (typeof showNotification === "function") {
+        showNotification("已恢复 AI 自动回复");
+      }
+    } else {
+      TakeoverManager.setTakeover(hrKey, {
+        hrName: info.hrName || "",
+        company: info.company || "",
+        jobTitle: Core.getPositionName ? Core.getPositionName() : "",
+        reason: "人工接管",
+        source: "manual",
+      });
+      Core.log(`已人工接管当前会话：${label || hrKey}，已暂停自动回复`);
+      if (typeof showNotification === "function") {
+        showNotification("已人工接管，暂停自动回复");
+      }
+    }
+    updateTakeoverUI();
+    updateRunStatus();
+    return true;
+  }
+
+  function pauseRunForWaitingCity(city) {
+    state.isRunning = false;
+    state.currentIndex = 0;
+    if (TaskQueue.isManaged()) TaskQueue.syncStats();
+    if (elements.logSearchInput) elements.logSearchInput.value = "";
+    updateRunControlButton();
+    updateDailyApplyDisplay();
+    updateRunStatus();
+    renderQueuePanel();
+    NotifyCenter.notify(
+      `${RiskControl.platformLabel()} 等待切换城市`,
+      `请将页面城市切换为「${city}」后点击「继续海投」，断点进度已保存`,
+      { level: "high", type: "info", tag: "queue-wait-city", sound: true }
+    );
+  }
+
+  function stopRunForRiskPause(level = "") {
+    const chat = isChatRunContext();
+    const pause = state.riskPause;
+    if (pause && !pause.page) pause.page = chat ? "chat" : "jobs";
+    state.isRunning = false;
+    state.currentIndex = 0;
+    if (!chat && TaskQueue.isManaged()) {
+      TaskQueue.syncStats();
+    }
+    if (chat && typeof Core !== "undefined" && Core.messageObserver) {
+      Core.messageObserver.disconnect();
+      Core.messageObserver = null;
+    }
+    updateRunControlButton();
+    updateDailyApplyDisplay();
+    updateRunStatus();
+    renderQueuePanel();
+  }
+
+  function resumeRunFromRiskPause(token) {
+    const pause = state.riskPause;
+    if (!pause || pause.token !== token || pause.requiresManual || state.isRunning) {
+      return false;
+    }
+    const chat =
+      pause.page === "chat" || (isChatRunContext() && !TaskQueue.canResume());
+    if (!chat && !TaskQueue.canResume()) {
+      Core.log("冷却结束，但任务队列已完成或已重置，请手动重新启动");
+      RiskControl.clearPause();
+      updateRunControlButton();
+      updateRunStatus();
+      return false;
+    }
+    const challenge = RiskControl.detectChallenge();
+    if (challenge) {
+      RiskControl.clearPause();
+      state.riskPause = {
+        level: "captcha",
+        label: "安全验证/验证码",
+        reason: RiskControl.shortText(challenge.text || "请完成安全验证"),
+        requiresManual: true,
+        resumeAt: 0,
+        startedAt: Date.now(),
+        token: ++RiskControl.tokenSeq,
+        source: "cooldown-end",
+        page: chat ? "chat" : "jobs",
+      };
+      Core.log(
+        "冷却结束时检测到安全验证/验证码，已暂停并等待人工完成验证后点击继续"
+      );
+      NotifyCenter.notify(
+        `${RiskControl.platformLabel()} 安全验证/验证码`,
+        "冷却结束时检测到安全验证，请人工完成验证后点击继续",
+        { level: "critical", type: "error", tag: "risk-captcha", sound: true }
+      );
+      updateRunControlButton();
+      updateRunStatus();
+      return false;
+    }
+    RiskControl.clearPause();
+    Core.log("风控冷却结束，自动恢复运行");
+    if (chat) {
+      toggleChatProcess();
+    } else {
+      toggleProcess();
+    }
+    return true;
   }
 
   class ErrorHandler {
@@ -11110,6 +11922,7 @@
       elements.panel = this._createPanel();
 
       const header = this._createHeader();
+      const statusBar = this._createRunStatus();
       const controls = this._createPageControls();
       const dashboard = this._createDashboard();
       elements.log = this._createLogger();
@@ -11124,6 +11937,7 @@
       const logConsoleState = document.createElement("span");
       logConsoleState.className = "bhp-console-state";
       logConsoleState.innerHTML = "<i></i>本地运行";
+      elements.logConsoleState = logConsoleState;
 
       const logTools = document.createElement("div");
       logTools.className = "bhp-console-tools";
@@ -11144,6 +11958,13 @@
       logCopyBtn.title = "复制当前显示的动态";
       elements.logCopyBtn = logCopyBtn;
 
+      const logExportBtn = document.createElement("button");
+      logExportBtn.type = "button";
+      logExportBtn.className = "bhp-log-tool-btn";
+      logExportBtn.textContent = "导出";
+      logExportBtn.title = "导出全部动态为 TXT 日志文件";
+      elements.logExportBtn = logExportBtn;
+
       const logExpandBtn = document.createElement("button");
       logExpandBtn.type = "button";
       logExpandBtn.className = "bhp-log-tool-btn";
@@ -11151,7 +11972,7 @@
       logExpandBtn.title = "放大动态面板";
       elements.logExpandBtn = logExpandBtn;
 
-      logTools.append(logSearchInput, logCopyBtn, logExpandBtn);
+      logTools.append(logSearchInput, logCopyBtn, logExportBtn, logExpandBtn);
       logConsoleHead.append(logConsoleTitle, logConsoleState, logTools);
       logConsole.append(logConsoleHead, elements.log);
 
@@ -11166,12 +11987,15 @@
         }
       });
       logCopyBtn.addEventListener("click", () => this.copyLogs());
+      logExportBtn.addEventListener("click", () => this.exportLogs());
       logExpandBtn.addEventListener("click", () => this.toggleLogFocus());
 
       const footer = this._createFooter();
 
       elements.panel.append(
-        ...[header, controls, dashboard, logConsole, footer].filter(Boolean)
+        ...[header, statusBar, controls, dashboard, logConsole, footer].filter(
+          Boolean
+        )
       );
       document.body.appendChild(elements.panel);
       AutoUpdate.syncBanner();
@@ -11179,6 +12003,42 @@
       updateDashboard();
       updateDailyApplyDisplay();
       updateApiCacheDisplay();
+      renderQueuePanel();
+      updateRunStatus();
+      if (!UI._runStatusTimer) {
+        UI._runStatusTimer = setInterval(() => updateRunStatus(), 1000);
+      }
+    },
+
+    _createRunStatus() {
+      const bar = document.createElement("div");
+      bar.id = "bhp-run-status";
+      bar.className = "bhp-run-status is-idle";
+      bar.dataset.status = "idle";
+
+      const dot = document.createElement("span");
+      dot.className = "bhp-run-status-dot";
+
+      const textWrap = document.createElement("div");
+      textWrap.className = "bhp-run-status-main";
+      const main = document.createElement("span");
+      main.className = "bhp-run-status-text";
+      main.textContent = "未运行";
+      const detail = document.createElement("span");
+      detail.className = "bhp-run-status-detail";
+      detail.textContent = "配置筛选条件后点击启动";
+      textWrap.append(main, detail);
+
+      const badge = document.createElement("span");
+      badge.className = "bhp-run-status-badge";
+      badge.textContent = "就绪";
+
+      bar.append(dot, textWrap, badge);
+      elements.runStatusBar = bar;
+      elements.runStatusText = main;
+      elements.runStatusDetail = detail;
+      elements.runStatusBadge = badge;
+      return bar;
     },
 
     _applyTheme() {
@@ -11385,6 +12245,20 @@
         saveSettings();
       });
 
+      const takeoverBar = document.createElement("div");
+      takeoverBar.className = "bhp-takeover-bar";
+      const takeoverStatusText = document.createElement("span");
+      takeoverStatusText.className = "bhp-takeover-status";
+      takeoverStatusText.textContent = "人工接管：打开会话后可接管当前 HR";
+      const takeoverBtn = document.createElement("button");
+      takeoverBtn.type = "button";
+      takeoverBtn.className = "bhp-takeover-btn";
+      takeoverBtn.textContent = "人工接管当前会话";
+      takeoverBtn.addEventListener("click", () => toggleCurrentChatTakeover());
+      elements.takeoverStatusText = takeoverStatusText;
+      elements.takeoverBtn = takeoverBtn;
+      takeoverBar.append(takeoverStatusText, takeoverBtn);
+
       elements.controlBtn = this._createTextButton(
         "开始智能聊天",
         "primary",
@@ -11395,12 +12269,12 @@
 
       const hint = document.createElement("div");
       hint.className = "bhp-field-hint";
-      hint.textContent = "关键词支持中英文逗号分隔，留空匹配全部岗位；回复内容由 AI 结合简历、岗位与最近 20 条对话生成";
+      hint.textContent = "关键词支持中英文逗号分隔，留空匹配全部岗位；回复内容由 AI 结合简历、岗位与最近 20 条对话生成；HR 提到面试/联系方式/录用/薪资等关键消息时会提醒并自动转人工接管";
 
       const actionDock = document.createElement("div");
       actionDock.className = "bhp-action-dock";
       actionDock.append(elements.controlBtn, hint);
-      container.append(head, grid, actionDock);
+      container.append(head, grid, takeoverBar, actionDock);
       return container;
     },
 
@@ -11429,6 +12303,26 @@
         "职位名排除",
         "exclude-filter",
         "如：销售，外包"
+      );
+      const companyIncludeCol = this._createInputControl(
+        "公司包含词",
+        "company-include-filter",
+        "如：科技，网络（留空不限）"
+      );
+      const companyExcludeCol = this._createInputControl(
+        "公司排除词",
+        "company-exclude-filter",
+        "如：外包，人力资源，培训"
+      );
+      const tagIncludeCol = this._createInputControl(
+        "标签包含词",
+        "tag-include-filter",
+        "如：双休，五险一金"
+      );
+      const tagExcludeCol = this._createInputControl(
+        "标签排除词",
+        "tag-exclude-filter",
+        "如：销售，单休，996"
       );
       const locationFilterCol = this._createInputControl(
         "目标地区",
@@ -11498,11 +12392,73 @@
       const locationOrderHint = document.createElement("div");
       locationOrderHint.className = "bhp-field-hint bhp-location-order-hint";
       locationOrderHint.textContent =
-        "开启后按填写顺序逐地区投递：例如填写「成都，重庆，昆明」，会先投完成都的全部匹配岗位，再投重庆，最后投昆明；关闭则按页面原顺序投递。";
+        "开启后生成跨城市任务队列：例如「成都，重庆，昆明」，先处理成都并保存断点；当前页面没有下一城市岗位时会暂停提醒，切换城市后点击继续即可接着投。关闭则按页面原顺序投递。";
       locationFilterCol.append(locationOrderHint);
+
+      const createOptionSwitch = (id, labelText, checked, title, onChange) => {
+        const wrap = document.createElement("div");
+        wrap.className = "bhp-option-switch";
+        wrap.title = title || labelText;
+        const text = document.createElement("span");
+        text.className = "bhp-option-switch-text";
+        text.textContent = labelText;
+        const toggle = createToggleSwitch(id, checked, onChange);
+        text.addEventListener("click", () => {
+          const switchEl = toggle.querySelector(".toggle-switch");
+          if (switchEl) switchEl.click();
+        });
+        wrap.append(toggle, text);
+        return { wrap, input: toggle.querySelector('input[type="checkbox"]') };
+      };
+
+      const resumeSwitch = createOptionSwitch(
+        "resume-enabled",
+        "断点续投",
+        preferences.resume !== false,
+        "自动保存已处理岗位，刷新页面或休息后可接着投；队列完成后自动开始新一轮",
+        (checked) => {
+          state.resumeEnabled = !!checked;
+          saveFilterPreferences();
+        }
+      );
+      const onlineFirstSwitch = createOptionSwitch(
+        "online-first",
+        "HR 在线优先",
+        preferences.onlineFirst !== false,
+        "同一城市内优先投递 HR 当前在线的岗位",
+        (checked) => {
+          state.onlineFirst = !!checked;
+          saveFilterPreferences();
+        }
+      );
+      const matchSortSwitch = createOptionSwitch(
+        "match-sort",
+        "匹配度排序",
+        preferences.matchSort !== false,
+        "综合职位名、简历技能/求职意向、福利标签和 HR 活跃度计算匹配分，从高到低投递",
+        (checked) => {
+          state.matchSortEnabled = !!checked;
+          saveFilterPreferences();
+        }
+      );
+      elements.resumeEnabledInput = resumeSwitch.input;
+      elements.onlineFirstInput = onlineFirstSwitch.input;
+      elements.matchSortInput = matchSortSwitch.input;
+
+      const quickToggles = document.createElement("div");
+      quickToggles.className = "bhp-filter-toggles";
+      quickToggles.append(
+        resumeSwitch.wrap,
+        onlineFirstSwitch.wrap,
+        matchSortSwitch.wrap
+      );
 
       elements.includeInput = includeFilterCol.querySelector("input");
       elements.excludeInput = excludeFilterCol.querySelector("input");
+      elements.companyIncludeInput = companyIncludeCol.querySelector("input");
+      elements.companyExcludeInput = companyExcludeCol.querySelector("input");
+      elements.tagIncludeInput = tagIncludeCol.querySelector("input");
+      elements.tagExcludeInput = tagExcludeCol.querySelector("input");
       elements.locationInput = locationFilterCol.querySelector("input");
       elements.salaryMinInput = salaryMinCol.querySelector("input");
       elements.salaryMaxInput = salaryMaxCol.querySelector("input");
@@ -11514,10 +12470,23 @@
 
       elements.includeInput.value = preferences.include || "";
       elements.excludeInput.value = preferences.exclude || "";
+      elements.companyIncludeInput.value = preferences.companyInclude || "";
+      elements.companyExcludeInput.value = preferences.companyExclude || "";
+      elements.tagIncludeInput.value = preferences.tagInclude || "";
+      elements.tagExcludeInput.value = preferences.tagExclude || "";
       elements.locationInput.value = preferences.location || "";
       state.locationOrderEnabled = elements.locationOrderInput
         ? !!elements.locationOrderInput.checked
         : preferences.locationOrder !== false;
+      state.resumeEnabled = elements.resumeEnabledInput
+        ? !!elements.resumeEnabledInput.checked
+        : preferences.resume !== false;
+      state.onlineFirst = elements.onlineFirstInput
+        ? !!elements.onlineFirstInput.checked
+        : preferences.onlineFirst !== false;
+      state.matchSortEnabled = elements.matchSortInput
+        ? !!elements.matchSortInput.checked
+        : preferences.matchSort !== false;
       elements.salaryMinInput.value = preferences.salaryMin || "";
       elements.salaryMaxInput.value = preferences.salaryMax || "";
       elements.detailExcludeInput.value = preferences.detailExclude || "";
@@ -11541,6 +12510,10 @@
       [
         elements.includeInput,
         elements.excludeInput,
+        elements.companyIncludeInput,
+        elements.companyExcludeInput,
+        elements.tagIncludeInput,
+        elements.tagExcludeInput,
         elements.locationInput,
         elements.salaryMinInput,
         elements.salaryMaxInput,
@@ -11554,6 +12527,10 @@
       grid.append(
         includeFilterCol,
         excludeFilterCol,
+        companyIncludeCol,
+        companyExcludeCol,
+        tagIncludeCol,
+        tagExcludeCol,
         locationFilterCol,
         salaryMinCol,
         salaryMaxCol,
@@ -11562,10 +12539,12 @@
         detailExcludeCol
       );
 
+      const queuePanel = this._createQueuePanel();
+
       const hint = document.createElement("div");
       hint.className = "bhp-field-hint";
       hint.textContent =
-        "关键词用中英文逗号分隔，留空不限；薪资按 K 计算，区间重叠即匹配；经验 / 学历按 BOSS 官方标签过滤，要求高于自身条件的岗位会自动跳过";
+        "关键词用中英文逗号分隔，留空不限；公司/标签词命中任一即生效；薪资按 K 计算，区间重叠即匹配；经验 / 学历按 BOSS 官方标签过滤，要求高于自身条件的岗位会自动跳过";
 
       elements.controlBtn = this._createTextButton(
         "启动海投",
@@ -11578,8 +12557,62 @@
       const actionDock = document.createElement("div");
       actionDock.className = "bhp-action-dock";
       actionDock.append(elements.controlBtn, hint);
-      filterContainer.append(head, grid, actionDock);
+      filterContainer.append(
+        head,
+        grid,
+        quickToggles,
+        queuePanel,
+        actionDock
+      );
       return filterContainer;
+    },
+
+    _createQueuePanel() {
+      const panelEl = document.createElement("div");
+      panelEl.id = "bhp-queue-panel";
+      panelEl.className = "bhp-queue-panel";
+
+      const head = document.createElement("div");
+      head.className = "bhp-queue-head";
+      const title = document.createElement("span");
+      title.className = "bhp-queue-title";
+      title.textContent = "跨城市任务队列";
+      const summary = document.createElement("span");
+      summary.className = "bhp-queue-summary is-idle";
+      summary.textContent = "待开始";
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "bhp-queue-reset";
+      resetBtn.textContent = "重置队列";
+      resetBtn.title = "清空任务队列与断点进度";
+      resetBtn.addEventListener("click", () => {
+        if (state.isRunning) {
+          showNotification("请先停止海投再重置任务队列", "error");
+          return;
+        }
+        TaskQueue.reset();
+        if (typeof Core !== "undefined" && Core.log) {
+          Core.log("已重置任务队列与断点进度");
+        }
+        showNotification("已重置任务队列与断点进度");
+        updateRunStatus();
+      });
+      head.append(title, summary, resetBtn);
+
+      const list = document.createElement("div");
+      list.className = "bhp-queue-list";
+
+      const hint = document.createElement("div");
+      hint.className = "bhp-queue-hint";
+      hint.textContent =
+        "逐个城市推进并自动保存断点；当前页面缺少下一城市岗位时会暂停提醒，切换城市后点击继续即可，不会重复投递已处理岗位。";
+
+      panelEl.append(head, list, hint);
+      elements.queuePanel = panelEl;
+      elements.queueList = list;
+      elements.queueSummary = summary;
+      elements.queueResetBtn = resetBtn;
+      return panelEl;
     },
 
     _createInputControl(labelText, id, placeholder) {
@@ -11796,6 +12829,80 @@
       }
     },
 
+    exportLogs() {
+      const logPanel = elements.log || document.querySelector("#pro-log");
+      if (!logPanel) return false;
+      const items = Array.from(logPanel.querySelectorAll(".log-item"));
+      let lines = items
+        .map((el) => el.dataset.rawText || el.textContent || "")
+        .map((line) => String(line).trim())
+        .filter(Boolean);
+      if (!lines.length && logPanel.classList.contains("is-comments")) {
+        const raw = (logPanel.innerText || logPanel.textContent || "").trim();
+        if (raw) lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      }
+      if (!lines.length) {
+        if (typeof showNotification === "function") {
+          showNotification("暂无可导出的动态", "error");
+        }
+        return false;
+      }
+      const now = new Date();
+      const pad = (value) => String(value).padStart(2, "0");
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(
+        now.getDate()
+      )}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const fileName = `${BRAND.name}-日志-${stamp}.txt`;
+      const content =
+        "\ufeff" +
+        `${BRAND.name} 运行日志\r\n` +
+        `导出时间：${now.toLocaleString()}\r\n` +
+        `共 ${lines.length} 条动态\r\n` +
+        `${"-".repeat(40)}\r\n` +
+        `${lines.join("\r\n")}\r\n`;
+      let url = "";
+      let usedBlob = false;
+      try {
+        const blob = new Blob([content], {
+          type: "text/plain;charset=utf-8",
+        });
+        url = URL.createObjectURL(blob);
+        usedBlob = typeof url === "string" && url.startsWith("blob:");
+      } catch (e) {
+        url = "";
+      }
+      if (!url) {
+        url = `data:text/plain;charset=utf-8,${encodeURIComponent(content)}`;
+      }
+      try {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        if (typeof link.remove === "function") link.remove();
+        if (usedBlob && typeof URL.revokeObjectURL === "function") {
+          setTimeout(() => {
+            try {
+              URL.revokeObjectURL(url);
+            } catch (e) {
+              // 忽略
+            }
+          }, 1500);
+        }
+        if (typeof showNotification === "function") {
+          showNotification(`已导出 ${lines.length} 条动态`, "success");
+        }
+        return true;
+      } catch (e) {
+        if (typeof showNotification === "function") {
+          showNotification("导出日志失败，请稍后重试", "error");
+        }
+        return false;
+      }
+    },
+
     toggleLogFocus() {
       const panel =
         elements.panel || document.getElementById("boss-pro-panel");
@@ -11956,6 +13063,9 @@
     imageResumeData: localStorage.getItem("imageResumeData") || null,
 
     communicationMode: localStorage.getItem("communicationMode") || "new-only",
+    desktopNotify: localStorage.getItem("desktopNotify") !== "false",
+    autoTakeoverOnKeyMessage:
+      localStorage.getItem("autoTakeoverOnKeyMessage") !== "false",
 
     recruiterActivityStatus: JSON.parse(
       localStorage.getItem("recruiterActivityStatus") || '["不限"]'
@@ -12047,6 +13157,11 @@
     localStorage.setItem(
       "recruiterActivityStatus",
       JSON.stringify(settings.recruiterActivityStatus)
+    );
+    localStorage.setItem("desktopNotify", String(settings.desktopNotify !== false));
+    localStorage.setItem(
+      "autoTakeoverOnKeyMessage",
+      String(settings.autoTakeoverOnKeyMessage !== false)
     );
 
     localStorage.setItem(
@@ -13200,6 +14315,38 @@
       },
     });
 
+    const desktopNotifySetting = createToggleSetting({
+      id: "desktop-notify",
+      title: "桌面通知与提示音",
+      description:
+        "运行中遇到验证码/安全验证、临时风控冷却、关键 HR 消息、等待切换城市或队列完成时，发送浏览器桌面通知并播放提示音（首次开启需允许通知权限）",
+      value: settings.desktopNotify,
+      onChange: (checked) => {
+        settings.desktopNotify = checked;
+        if (checked) {
+          NotifyCenter.requestPermission().then((result) => {
+            if (result === "denied") {
+              showNotification(
+                "浏览器已拒绝通知权限，可在地址栏站点设置中重新允许",
+                "info"
+              );
+            }
+          });
+        }
+      },
+    });
+
+    const autoTakeoverSetting = createToggleSetting({
+      id: "auto-takeover-key-message",
+      title: "关键消息自动转人工接管",
+      description:
+        "HR 提到面试/到岗/联系方式/录用/薪资等关键内容，或 AI 判断有约面试意向时，自动标记人工接管、暂停该会话的自动回复，并发送提醒；关闭后仍会提醒，但继续由 AI 自动回复",
+      value: settings.autoTakeoverOnKeyMessage !== false,
+      onChange: (checked) => {
+        settings.autoTakeoverOnKeyMessage = checked;
+      },
+    });
+
     const autoSendResumeSetting = createToggleSetting({
       id: "auto-send-resume",
       title: "自动发送附件简历",
@@ -13640,6 +14787,8 @@
 
     advancedSettingsPanel.append(
       autoReplySetting,
+      desktopNotifySetting,
+      autoTakeoverSetting,
       autoSendResumeSetting,
       autoResumeMentionSetting,
       dedupeCompaniesSetting,
@@ -16456,6 +17605,1125 @@
     },
   };
 
+  // ==================== 运行增强：桌面通知 / 风控分级 / 人工接管 / 跨城市任务队列 / 智能排序 ====================
+  const NotifyCenter = {
+    audioCtx: null,
+    platformName() {
+      return typeof BRAND !== "undefined" && BRAND.name ? BRAND.name : "海投助手";
+    },
+    notificationsEnabled() {
+      try {
+        if (typeof settings !== "undefined" && settings.desktopNotify === false) return false;
+        if (typeof state !== "undefined" && state.settings && state.settings.desktopNotify === false) return false;
+      } catch (e) {
+        // 忽略设置读取异常
+      }
+      return true;
+    },
+    async requestPermission() {
+      if (!this.notificationsEnabled()) return "disabled";
+      try {
+        if (typeof Notification === "undefined") return "unsupported";
+        if (Notification.permission === "granted") return "granted";
+        if (Notification.permission === "denied") return "denied";
+        if (typeof Notification.requestPermission !== "function") return "unsupported";
+        const result = await Notification.requestPermission();
+        return result || "default";
+      } catch (e) {
+        return "unsupported";
+      }
+    },
+    playTone(level = "info") {
+      if (!this.notificationsEnabled()) return;
+      try {
+        const AudioCtor =
+          window.AudioContext || window.webkitAudioContext || null;
+        if (!AudioCtor) return;
+        if (!this.audioCtx) this.audioCtx = new AudioCtor();
+        const ctx = this.audioCtx;
+        if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+          ctx.resume().catch(() => {});
+        }
+        const beeps = level === "critical" || level === "high" ? 2 : 1;
+        for (let i = 0; i < beeps; i++) {
+          const startAt = ctx.currentTime + i * 0.24;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(
+            level === "critical" ? 980 : level === "high" ? 820 : 660,
+            startAt
+          );
+          gain.gain.setValueAtTime(0.0001, startAt);
+          gain.gain.exponentialRampToValueAtTime(0.09, startAt + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(startAt);
+          osc.stop(startAt + 0.2);
+        }
+      } catch (e) {
+        // 浏览器未授权音频播放时静默忽略
+      }
+    },
+    notify(title, body = "", options = {}) {
+      const safeTitle = String(title || this.platformName());
+      const safeBody = String(body || "");
+      if (options.toast !== false && typeof showNotification === "function") {
+        const toastText = safeBody
+          ? `${safeTitle}：${safeBody}`
+          : safeTitle;
+        showNotification(
+          toastText.length > 120 ? `${toastText.slice(0, 117)}...` : toastText,
+          options.type || (options.level === "critical" ? "error" : "info")
+        );
+      }
+      if (!this.notificationsEnabled()) return false;
+      if (options.sound !== false) this.playTone(options.level || "info");
+      try {
+        if (typeof Notification === "undefined") return false;
+        if (Notification.permission !== "granted") return false;
+        const notification = new Notification(safeTitle, {
+          body: safeBody,
+          tag: options.tag || "vah-haitou-run",
+          renotify: true,
+          icon: `${location.origin}/favicon.ico`,
+        });
+        notification.onclick = () => {
+          try {
+            window.focus();
+            notification.close();
+          } catch (e) {
+            // 忽略
+          }
+        };
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+  };
+
+  const RiskControl = {
+    cooldownMs: 5 * 60 * 1000,
+    tokenSeq: 0,
+    timer: null,
+    lastKey: "",
+    lastKeyAt: 0,
+    ownSelectors:
+      "#boss-pro-panel, #boss-mini-icon, #boss-settings-dialog, #boss-activation-dialog, #boss-modal-backdrop, #letter-overlay, #guide-tooltip, #guide-overlay, .bhp-modal, .bhp-welcome-overlay, .bhp-toast-stack, .bhp-mini-icon, .bhp-panel",
+    toastSelectors: [
+      '[class*="toast"]',
+      '[class*="Toast"]',
+      '[class*="tip"]',
+      '[class*="Tip"]',
+      '[class*="message"]',
+      '[class*="Message"]',
+      '[class*="msg"]',
+      '[class*="Msg"]',
+      '[class*="notice"]',
+      '[class*="Notice"]',
+      '[class*="alert"]',
+      '[class*="Alert"]',
+      '[class*="warn"]',
+      '[class*="Warn"]',
+      '[role="alert"]',
+      '[role="status"]',
+      '[id*="toast"]',
+      '[id*="tip"]',
+      '[id*="message"]',
+    ],
+    challengeSelectors: [
+      'iframe[src*="captcha"]',
+      'iframe[src*="verify"]',
+      'iframe[src*="geetest"]',
+      'iframe[src*="yidun"]',
+      ".geetest_panel",
+      ".geetest_popup",
+      ".geetest_holder",
+      ".yidun_popup",
+      ".yidun_panel",
+      ".yidun_modal",
+      "#nc_1_wrapper",
+      ".nc-container",
+      ".nc_wrapper",
+      "#captcha",
+      ".captcha",
+      '[class*="captcha"]',
+      '[id*="captcha"]',
+      '[class*="slider-verify"]',
+      '[class*="slide-verify"]',
+      '[class*="verify-slider"]',
+      '[class*="secsdk-captcha"]',
+    ],
+    normalize(text) {
+      return String(text || "").replace(/\s+/g, "");
+    },
+    shortText(text, max = 80) {
+      const cleaned = String(text || "").replace(/\s+/g, " ").trim();
+      return cleaned.length > max ? `${cleaned.slice(0, max - 1)}…` : cleaned;
+    },
+    platformLabel() {
+      return typeof BRAND !== "undefined" && BRAND.name && BRAND.name.includes("BOSS")
+        ? "BOSS"
+        : "智联";
+    },
+    classify(text) {
+      const raw = String(text || "").trim();
+      const t = this.normalize(raw);
+      const none = { level: "none", label: "", autoResume: false };
+      if (!t) return none;
+      if (
+        /验证码|安全验证|人机验证|滑块验证|拖动滑块|请完成.{0,8}验证|完成.{0,4}验证后|行为验证|身份验证|拼图验证/.test(
+          t
+        )
+      ) {
+        return { level: "captcha", label: "安全验证/验证码", autoResume: false };
+      }
+      if (
+        /账号异常|账户异常|帐号异常|账号存在风险|账户存在风险|帐号存在风险|访问受限|限制访问|账号受限|账户受限|系统检测到.{0,10}(?:异常|风险)|操作存在风险|存在异常操作|环境异常|登录异常|扫码验证|请使用.{0,6}APP.{0,8}(?:验证|扫码)/.test(
+          t
+        )
+      ) {
+        return { level: "security", label: "账号安全风控", autoResume: false };
+      }
+      if (
+        /(?:今日|今天|当日|本日).{0,10}(?:上限|已用完|用完|次数用完|达到上限)|(?:沟通|打招呼|投递|申请|联系).{0,10}(?:上限|已用完|用完|次数用完|达上限)|(?:上限|已用完|用完).{0,10}(?:沟通|打招呼|投递|申请|联系)|明天再试|明日再试|今日.{0,6}次数已用完/.test(
+          t
+        )
+      ) {
+        return { level: "daily_limit", label: "每日上限", autoResume: false };
+      }
+      if (
+        /(?:操作|请求|访问|点击|发送|沟通|频率).{0,8}频繁|频繁.{0,6}(?:操作|请求|访问|点击|发送|沟通)|过于频繁|稍后再试|休息.{0,6}再试|歇一会|慢一点|太快了|访问过快/.test(
+          t
+        )
+      ) {
+        return { level: "cooldown", label: "临时操作频繁", autoResume: true };
+      }
+      return none;
+    },
+    isRiskText(text) {
+      return this.classify(text).level !== "none";
+    },
+    isOwnElement(el) {
+      if (!el || !el.closest) return false;
+      try {
+        return !!el.closest(this.ownSelectors);
+      } catch (e) {
+        return false;
+      }
+    },
+    isVisible(el, minWidth = 24, minHeight = 16) {
+      if (!el || !el.isConnected || !el.getBoundingClientRect) return false;
+      try {
+        const style = window.getComputedStyle(el);
+        if (
+          style.display === "none" ||
+          style.visibility === "hidden" ||
+          style.visibility === "collapse" ||
+          parseFloat(style.opacity) === 0
+        ) {
+          return false;
+        }
+        const rect = el.getBoundingClientRect();
+        if (rect.width < minWidth || rect.height < minHeight) return false;
+        return (
+          rect.bottom > 0 &&
+          rect.right > 0 &&
+          rect.top < window.innerHeight &&
+          rect.left < window.innerWidth
+        );
+      } catch (e) {
+        return false;
+      }
+    },
+    detectChallenge() {
+      try {
+        for (const selector of this.challengeSelectors) {
+          let nodes;
+          try {
+            nodes = document.querySelectorAll(selector);
+          } catch (e) {
+            continue;
+          }
+          for (const el of nodes) {
+            if (this.isOwnElement(el) || !this.isVisible(el, 50, 24)) continue;
+            const text = this.normalize(
+              el.innerText ||
+                el.textContent ||
+                el.getAttribute?.("title") ||
+                el.getAttribute?.("aria-label") ||
+                ""
+            );
+            return {
+              selector,
+              text: text && text.length <= 60 ? text : "请完成安全验证",
+            };
+          }
+        }
+        const textSelectors = [
+          '[role="dialog"]',
+          '[role="alertdialog"]',
+          '[class*="dialog"]',
+          '[class*="Dialog"]',
+          '[class*="modal"]',
+          '[class*="Modal"]',
+          '[class*="captcha"]',
+          '[class*="verify"]',
+        ];
+        const seen = new Set();
+        for (const selector of textSelectors) {
+          let nodes;
+          try {
+            nodes = document.querySelectorAll(selector);
+          } catch (e) {
+            continue;
+          }
+          for (const el of nodes) {
+            if (seen.has(el)) continue;
+            seen.add(el);
+            if (this.isOwnElement(el) || !this.isVisible(el, 120, 50)) continue;
+            const text = this.normalize(el.innerText || el.textContent || "");
+            if (!text || text.length > 160) continue;
+            if (
+              /验证码|安全验证|人机验证|拖动滑块|请完成.{0,8}验证|行为验证/.test(
+                text
+              )
+            ) {
+              return { selector, text: this.shortText(text, 60) };
+            }
+          }
+        }
+      } catch (e) {
+        // 忽略验证码检测异常
+      }
+      return null;
+    },
+    detectRiskToast() {
+      const seen = new Set();
+      let best = null;
+      let bestArea = Infinity;
+      try {
+        for (const selector of this.toastSelectors) {
+          let nodes;
+          try {
+            nodes = document.querySelectorAll(selector);
+          } catch (e) {
+            continue;
+          }
+          for (const el of nodes) {
+            if (seen.has(el)) continue;
+            seen.add(el);
+            if (this.isOwnElement(el) || !this.isVisible(el, 30, 14)) continue;
+            const text = String(el.innerText || el.textContent || "").trim();
+            const normalized = this.normalize(text);
+            if (!normalized || normalized.length > 80) continue;
+            if (!this.isRiskText(normalized)) continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.width > 720 || rect.height > 220) continue;
+            const area = rect.width * rect.height;
+            if (area < bestArea) {
+              best = { el, text };
+              bestArea = area;
+            }
+          }
+        }
+      } catch (e) {
+        // 忽略 toast 检测异常
+      }
+      return best;
+    },
+    scan() {
+      if (!state.isRunning) return false;
+      const challenge = this.detectChallenge();
+      if (challenge) {
+        if (state.riskPause && state.riskPause.requiresManual) return true;
+        this.handleChallenge(challenge);
+        return true;
+      }
+      const toast = this.detectRiskToast();
+      if (toast && toast.text) {
+        this.handleNotice(toast.text, "toast");
+        return true;
+      }
+      return false;
+    },
+    handleChallenge(detected) {
+      if (!state.isRunning) return false;
+      if (state.riskPause && state.riskPause.requiresManual) return true;
+      const text =
+        (detected && detected.text) || "请完成安全验证";
+      return this.handleNotice(
+        this.classify(text).level === "none" ? "请完成安全验证" : text,
+        "challenge"
+      );
+    },
+    handleNotice(text, source = "notice") {
+      const info = this.classify(text);
+      if (info.level === "none") return false;
+      const key = `${info.level}:${this.normalize(text).slice(0, 48)}`;
+      const now = Date.now();
+      if (state.riskPause && state.riskPause.level === info.level) {
+        if (info.level === "daily_limit" && state.isRunning) {
+          // 继续走停止流程
+        } else {
+          return true;
+        }
+      }
+      if (key === this.lastKey && now - this.lastKeyAt < 3500) return true;
+      this.lastKey = key;
+      this.lastKeyAt = now;
+
+      const short = this.shortText(text);
+      const platform = this.platformLabel();
+      const active = state.isRunning || !!state.riskPending;
+
+      if (info.level === "daily_limit") {
+        state.limitReached = true;
+        state.riskPending = "";
+        if (state.isRunning) {
+          state.riskPause = {
+            level: "daily_limit",
+            label: info.label,
+            reason: short || "今日沟通已达上限",
+            requiresManual: false,
+            resumeAt: 0,
+            startedAt: now,
+            token: 0,
+            source,
+          };
+          Core.log(
+            `风控提示（${info.label}，${platform}）：「${short}」，已自动停止海投，请明天再试`
+          );
+          if (typeof stopRunForRiskPause === "function") {
+            stopRunForRiskPause("daily_limit");
+          }
+          NotifyCenter.notify(
+            `${platform} 每日上限`,
+            "今日沟通/投递已达上限，已自动停止海投，进度已保存",
+            { level: "critical", type: "error", tag: "risk-daily-limit", sound: true }
+          );
+        } else {
+          Core.log(`检测到 ${platform} 每日上限提示，请明天再试`);
+        }
+        if (typeof updateRunStatus === "function") updateRunStatus();
+        return true;
+      }
+
+      if (!active) {
+        // 空闲时只记录，不把上一次提示误当作待处理的暂停状态
+        Core.log(`检测到 ${platform} ${info.label} 提示：「${short}」`);
+        return true;
+      }
+
+      if (this.timer) {
+        clearTimeout(this.timer);
+        this.timer = null;
+      }
+      const token = ++this.tokenSeq;
+      const requiresManual = info.level !== "cooldown";
+      state.riskPending = "";
+      if (info.level !== "daily_limit") state.limitReached = false;
+      state.riskPause = {
+        level: info.level,
+        label: info.label,
+        reason: short,
+        requiresManual,
+        resumeAt: info.autoResume ? now + this.cooldownMs : 0,
+        startedAt: now,
+        token,
+        source,
+      };
+      const cooldownMinutes = Math.max(1, Math.round(this.cooldownMs / 60000));
+      if (info.level === "cooldown") {
+        Core.log(
+          `风控提示（${info.label}，${platform}）：「${short}」，已暂停海投并进入冷却，约 ${cooldownMinutes} 分钟后自动继续`
+        );
+      } else if (info.level === "captcha") {
+        Core.log(
+          `风控提示（${info.label}，${platform}）：「${short}」，已暂停海投，请人工完成安全验证后点击继续`
+        );
+      } else {
+        Core.log(
+          `风控提示（${info.label}，${platform}）：「${short}」，已暂停海投，请人工检查账号状态后点击继续`
+        );
+      }
+      if (typeof stopRunForRiskPause === "function") {
+        stopRunForRiskPause(info.level);
+      }
+      if (info.level === "cooldown") {
+        NotifyCenter.notify(
+          `${platform} 临时操作频繁`,
+          `已暂停并冷却约 ${cooldownMinutes} 分钟，结束后将自动继续`,
+          { level: "high", type: "info", tag: "risk-cooldown", sound: true }
+        );
+        this.timer = setTimeout(() => {
+          this.timer = null;
+          if (typeof resumeRunFromRiskPause === "function") {
+            resumeRunFromRiskPause(token);
+          }
+        }, this.cooldownMs);
+      } else {
+        NotifyCenter.notify(
+          `${platform} ${info.label}`,
+          "已暂停自动操作，请人工完成验证/检查后点击面板中的继续按钮",
+          { level: "critical", type: "error", tag: `risk-${info.level}`, sound: true }
+        );
+      }
+      if (typeof updateRunStatus === "function") updateRunStatus();
+      return true;
+    },
+    isPaused() {
+      return !!state.riskPause;
+    },
+    clearPause() {
+      if (this.timer) {
+        clearTimeout(this.timer);
+        this.timer = null;
+      }
+      state.riskPause = null;
+      state.riskPending = "";
+    },
+  };
+
+  const TakeoverManager = {
+    STORAGE_KEY: "manualTakeoverHRs",
+    MAX_RECORDS: 200,
+    normalizeKey(hrKey) {
+      return String(hrKey || "").trim().toLowerCase();
+    },
+    loadMap() {
+      const map = getStoredJSON(this.STORAGE_KEY, {});
+      return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+    },
+    saveMap(map) {
+      const keys = Object.keys(map);
+      if (keys.length > this.MAX_RECORDS) {
+        keys.sort((a, b) =>
+          String(map[a]?.updatedAt || map[a]?.at || "").localeCompare(
+            String(map[b]?.updatedAt || map[b]?.at || "")
+          )
+        );
+        keys
+          .slice(0, keys.length - this.MAX_RECORDS)
+          .forEach((key) => delete map[key]);
+      }
+      try {
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(map));
+      } catch (e) {
+        // 忽略存储异常
+      }
+    },
+    get(hrKey) {
+      const key = this.normalizeKey(hrKey);
+      if (!key) return null;
+      return this.loadMap()[key] || null;
+    },
+    isTakenOver(hrKey) {
+      return !!this.get(hrKey);
+    },
+    list() {
+      return Object.values(this.loadMap()).sort((a, b) =>
+        String(b.updatedAt || b.at || "").localeCompare(
+          String(a.updatedAt || a.at || "")
+        )
+      );
+    },
+    count() {
+      return this.list().length;
+    },
+    setTakeover(hrKey, info = {}) {
+      const key = this.normalizeKey(hrKey);
+      if (!key) return null;
+      const map = this.loadMap();
+      const now = new Date().toISOString();
+      const existing = map[key] || {};
+      map[key] = {
+        ...existing,
+        hrKey: hrKey || key,
+        hrName: info.hrName || existing.hrName || "",
+        company: info.company || existing.company || "",
+        jobTitle: info.jobTitle || existing.jobTitle || "",
+        reason: info.reason || existing.reason || "人工接管",
+        message: info.message || existing.message || "",
+        source: info.source || existing.source || "manual",
+        at: existing.at || now,
+        updatedAt: now,
+      };
+      this.saveMap(map);
+      return map[key];
+    },
+    noteKeyMessage(hrKey, info = {}) {
+      const key = this.normalizeKey(hrKey);
+      if (!key) return null;
+      const record = this.setTakeover(key, info);
+      if (!record) return null;
+      const map = this.loadMap();
+      if (map[key]) {
+        map[key].lastAlert = {
+          label: info.reason || "关键消息",
+          message: String(info.message || "").slice(0, 200),
+          at: new Date().toISOString(),
+        };
+        map[key].updatedAt = new Date().toISOString();
+        this.saveMap(map);
+        return map[key];
+      }
+      return record;
+    },
+    release(hrKey) {
+      const key = this.normalizeKey(hrKey);
+      if (!key) return false;
+      const map = this.loadMap();
+      if (!map[key]) return false;
+      delete map[key];
+      this.saveMap(map);
+      return true;
+    },
+    clearAll() {
+      try {
+        localStorage.removeItem(this.STORAGE_KEY);
+      } catch (e) {
+        // 忽略存储异常
+      }
+    },
+  };
+
+  const KeyMessageDetector = {
+    detect(text) {
+      const raw = String(text || "").replace(/\s+/g, "");
+      if (!raw) return null;
+      if (
+        /(?:无法|不能|暂不|不方便|不).{0,4}(?:安排|进行|参加).{0,4}面试|面试.{0,4}(?:不通过|未通过|取消)|不太合适|不合适|暂不考虑|已招满|岗位已关闭/.test(
+          raw
+        )
+      ) {
+        return null;
+      }
+      if (
+        /面试|复试|初试|终面|笔试|视频面|电话面|现场面|约个时间|约时间|什么时候方便|到岗|入职时间|录用通知|发offer/i.test(
+          raw
+        )
+      ) {
+        return { type: "interview", label: "面试/到岗邀约", priority: "high" };
+      }
+      if (
+        /(?:加|交换|方便给|发我|提供).{0,6}(?:微信|vx|v信|联系方式|电话|手机号)|(?:微信|手机号|电话).{0,6}(?:多少|发我|联系)|offer|录用|薪资|期望薪|谈薪|待遇|简历通过|初筛通过|面试通过/i.test(
+          raw
+        )
+      ) {
+        return { type: "contact", label: "联系方式/录用意向", priority: "high" };
+      }
+      return null;
+    },
+  };
+
+  const TaskQueue = {
+    STORAGE_KEY: "haitouQueueStateV1",
+    MAX_HANDLED: 900,
+    state: null,
+    _loaded: false,
+    emptyStats() {
+      return { scanned: 0, matched: 0, success: 0, skipped: 0, failed: 0 };
+    },
+    syncFromStorage() {
+      if (this._loaded) return this.state;
+      const saved = getStoredJSON(this.STORAGE_KEY, null);
+      this.state =
+        saved && saved.version === 1 && Array.isArray(saved.tasks)
+          ? saved
+          : null;
+      this._loaded = true;
+      return this.state;
+    },
+    reload() {
+      this._loaded = false;
+      return this.syncFromStorage();
+    },
+    persist() {
+      if (this.state) {
+        this.state.updatedAt = Date.now();
+        try {
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
+        } catch (e) {
+          // 忽略存储异常
+        }
+      }
+      this._loaded = true;
+      if (typeof renderQueuePanel === "function") renderQueuePanel();
+      if (typeof updateRunControlButton === "function") {
+        updateRunControlButton();
+      }
+      if (typeof updateRunStatus === "function") updateRunStatus();
+    },
+    computeSignature() {
+      return JSON.stringify({
+        include: state.includeKeywords || [],
+        exclude: state.excludeKeywords || [],
+        detailExclude: state.detailExcludeKeywords || [],
+        companyInclude: state.companyIncludeKeywords || [],
+        companyExclude: state.companyExcludeKeywords || [],
+        tagInclude: state.tagIncludeKeywords || [],
+        tagExclude: state.tagExcludeKeywords || [],
+        location: state.locationKeywords || [],
+        locationOrder: !!state.locationOrderEnabled,
+        salaryMin: state.salaryMin ?? null,
+        salaryMax: state.salaryMax ?? null,
+        officialExperience: settings.officialExperience || "不限",
+        officialEducation: settings.officialEducation || "不限",
+        excludeHeadhunters: !!settings.excludeHeadhunters,
+      });
+    },
+    useCityQueue() {
+      return !!(
+        state.locationOrderEnabled &&
+        Array.isArray(state.locationKeywords) &&
+        state.locationKeywords.length > 0
+      );
+    },
+    createTask(name, city) {
+      const now = Date.now();
+      return {
+        id: `${city ? "city" : "page"}:${name}:${now.toString(36)}:${Math.random()
+          .toString(36)
+          .slice(2, 6)}`,
+        name: name || "全部地区",
+        city: city || "",
+        status: "pending",
+        handled: {},
+        counts: { success: 0, skipped: 0, failed: 0 },
+        createdAt: now,
+        updatedAt: now,
+      };
+    },
+    buildTasks() {
+      if (this.useCityQueue()) {
+        return state.locationKeywords.map((keyword) =>
+          this.createTask(keyword, keyword)
+        );
+      }
+      const locations = state.locationKeywords || [];
+      const name =
+        locations.length === 1
+          ? locations[0]
+          : locations.length > 1
+          ? "当前页面（原顺序）"
+          : "全部地区";
+      return [this.createTask(name, "")];
+    },
+    normalizeLoaded(saved) {
+      if (!saved) return null;
+      saved.tasks = saved.tasks.filter(
+        (task) => task && typeof task === "object"
+      );
+      saved.tasks.forEach((task) => {
+        if (!task.handled || typeof task.handled !== "object") task.handled = {};
+        if (!task.counts || typeof task.counts !== "object") {
+          task.counts = { success: 0, skipped: 0, failed: 0 };
+        }
+        ["success", "skipped", "failed"].forEach((key) => {
+          const value = Number(task.counts[key]);
+          task.counts[key] = Number.isFinite(value) && value > 0 ? value : 0;
+        });
+        if (!["pending", "active", "done"].includes(task.status)) {
+          task.status = "pending";
+        }
+        task.name = String(task.name || "全部地区");
+        task.city = String(task.city || "");
+      });
+      saved.stats = Object.assign(this.emptyStats(), saved.stats || {});
+      saved.waitingCity = String(saved.waitingCity || "");
+      return saved;
+    },
+    prepare({ resumeEnabled = true } = {}) {
+      const saved = this.normalizeLoaded(this.reload());
+      const signature = this.computeSignature();
+      const resumable =
+        !!saved &&
+        saved.signature === signature &&
+        !saved.completed &&
+        saved.tasks.some((task) => ["active", "pending"].includes(task.status));
+      if (resumeEnabled && resumable) {
+        this.state = saved;
+        let active = this.state.tasks.find((task) => task.status === "active");
+        if (!active) {
+          active = this.state.tasks.find((task) => task.status === "pending");
+          if (active) active.status = "active";
+        }
+        this.state.activeTaskId = active ? active.id : "";
+        if (!active) {
+          this.state.completed = true;
+          this.state.waitingCity = "";
+          state.queueActiveCity = "";
+          state.queueWaitingCity = "";
+        } else {
+          state.queueActiveCity = active.city || "";
+          state.queueWaitingCity = this.state.waitingCity || "";
+        }
+        this.persist();
+        return {
+          resumed: true,
+          task: active || null,
+          waitingCity: this.state.waitingCity || "",
+          snapshot: this.state,
+        };
+      }
+      const tasks = this.buildTasks();
+      if (tasks.length) tasks[0].status = "active";
+      this.state = {
+        version: 1,
+        signature,
+        useQueue: this.useCityQueue(),
+        day: getToday(),
+        tasks,
+        activeTaskId: tasks[0] ? tasks[0].id : "",
+        waitingCity: "",
+        completed: false,
+        stats: this.emptyStats(),
+        startedAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      state.queueActiveCity = tasks[0]?.city || "";
+      state.queueWaitingCity = "";
+      this.persist();
+      return {
+        resumed: false,
+        task: tasks[0] || null,
+        waitingCity: "",
+        snapshot: this.state,
+      };
+    },
+    getTasks() {
+      const saved = this.syncFromStorage();
+      return saved ? saved.tasks : [];
+    },
+    getActiveTask() {
+      const saved = this.syncFromStorage();
+      if (!saved) return null;
+      return (
+        saved.tasks.find((task) => task.id === saved.activeTaskId) ||
+        saved.tasks.find((task) => task.status === "active") ||
+        null
+      );
+    },
+    getWaitingCity() {
+      const saved = this.syncFromStorage();
+      return saved && !saved.completed ? saved.waitingCity || "" : "";
+    },
+    isCompleted() {
+      const saved = this.syncFromStorage();
+      return !!(saved && saved.completed);
+    },
+    canResume() {
+      const saved = this.syncFromStorage();
+      return !!(
+        saved &&
+        !saved.completed &&
+        saved.tasks.some((task) => ["active", "pending"].includes(task.status))
+      );
+    },
+    isManaged() {
+      return !!(this.state && !this.state.completed);
+    },
+    usesCityQueue() {
+      return !!(this.state && this.state.useQueue);
+    },
+    isMultiCity() {
+      return !!(
+        this.state &&
+        this.state.useQueue &&
+        this.state.tasks &&
+        this.state.tasks.length > 1
+      );
+    },
+    fingerprint({ jobId = "", title = "", company = "", location = "", salary = "" } = {}) {
+      const id = String(jobId || "").trim();
+      if (id) return `id:${id.slice(0, 80)}`;
+      const source = [title, company, location, salary]
+        .map((part) =>
+          String(part || "")
+            .toLowerCase()
+            .replace(/\s+/g, "")
+        )
+        .join("|");
+      let hash = 5381;
+      for (let i = 0; i < source.length; i++) {
+        hash = ((hash << 5) + hash + source.charCodeAt(i)) >>> 0;
+      }
+      const titlePart = String(title || "")
+        .toLowerCase()
+        .replace(/\s+/g, "")
+        .slice(0, 14);
+      return `h${hash.toString(36)}:${titlePart}`;
+    },
+    pruneHandled(task) {
+      const keys = Object.keys(task.handled);
+      if (keys.length <= this.MAX_HANDLED) return;
+      keys.sort(
+        (a, b) =>
+          Number(task.handled[a]?.t || 0) - Number(task.handled[b]?.t || 0)
+      );
+      keys
+        .slice(0, keys.length - this.MAX_HANDLED)
+        .forEach((key) => delete task.handled[key]);
+    },
+    markHandled(key, status) {
+      if (!key || !this.state || this.state.completed) return false;
+      const task = this.getActiveTask();
+      if (!task) return false;
+      if (task.handled[key]) return false;
+      const code = status === "success" ? "s" : status === "failed" ? "f" : "k";
+      task.handled[key] = { s: code, t: Date.now() };
+      task.counts[status] = (task.counts[status] || 0) + 1;
+      task.updatedAt = Date.now();
+      this.pruneHandled(task);
+      this.syncStats();
+      return true;
+    },
+    isHandled(key, taskId = "") {
+      if (!key || !this.state) return false;
+      const task = taskId
+        ? this.getTasks().find((item) => item.id === taskId)
+        : this.getActiveTask();
+      const record = task && task.handled ? task.handled[key] : null;
+      return !!record && record.s !== "f";
+    },
+    syncStats() {
+      if (!this.state) return;
+      this.state.stats = Object.assign(this.emptyStats(), state.stats || {});
+      this.state.day = this.state.day || getToday();
+      this.persist();
+    },
+    setWaitingCity(city) {
+      if (!this.state) return;
+      this.state.waitingCity = String(city || "");
+      state.queueWaitingCity = this.state.waitingCity;
+      this.syncStats();
+    },
+    clearWaiting() {
+      if (!this.state) return "";
+      const previous = this.state.waitingCity || "";
+      if (previous) {
+        this.state.waitingCity = "";
+        state.queueWaitingCity = "";
+        this.syncStats();
+      }
+      return previous;
+    },
+    completeActiveTask() {
+      if (!this.state) {
+        return { done: true, finished: null, next: null, waitingCity: "" };
+      }
+      const current = this.getActiveTask();
+      if (current) {
+        current.status = "done";
+        current.updatedAt = Date.now();
+      }
+      const next = this.state.tasks.find((task) => task.status === "pending");
+      if (!next) {
+        this.state.activeTaskId = "";
+        this.state.waitingCity = "";
+        this.state.completed = true;
+        this.state.completedAt = Date.now();
+        state.queueActiveCity = "";
+        state.queueWaitingCity = "";
+        this.syncStats();
+        return { done: true, finished: current, next: null, waitingCity: "" };
+      }
+      next.status = "active";
+      next.updatedAt = Date.now();
+      this.state.activeTaskId = next.id;
+      this.state.waitingCity = this.state.useQueue ? next.city || "" : "";
+      state.queueActiveCity = next.city || "";
+      state.queueWaitingCity = this.state.waitingCity;
+      this.syncStats();
+      return {
+        done: false,
+        finished: current,
+        next,
+        waitingCity: this.state.waitingCity,
+      };
+    },
+    getSummary() {
+      const saved = this.syncFromStorage();
+      const stats = Object.assign(this.emptyStats(), saved?.stats || {});
+      const tasks = saved?.tasks || [];
+      return {
+        ...stats,
+        totalTasks: tasks.length,
+        doneTasks: tasks.filter((task) => task.status === "done").length,
+        activeTask:
+          tasks.find((task) => task.id === saved?.activeTaskId) ||
+          tasks.find((task) => task.status === "active") ||
+          null,
+        isMultiCity: !!(saved && saved.useQueue && tasks.length > 1),
+        completed: !!(saved && saved.completed),
+      };
+    },
+    reset() {
+      try {
+        localStorage.removeItem(this.STORAGE_KEY);
+      } catch (e) {
+        // 忽略存储异常
+      }
+      this.state = null;
+      this._loaded = true;
+      state.queueActiveCity = "";
+      state.queueWaitingCity = "";
+      if (typeof renderQueuePanel === "function") renderQueuePanel();
+      if (typeof updateRunControlButton === "function") {
+        updateRunControlButton();
+      }
+      if (typeof updateRunStatus === "function") updateRunStatus();
+    },
+  };
+
+  const JobRanking = {
+    getResumeKeywords() {
+      try {
+        const resume =
+          typeof ResumeManager !== "undefined"
+            ? ResumeManager.getActiveResume()
+            : null;
+        const profile = resume?.profile || {};
+        const list = [];
+        (Array.isArray(profile.targetPositions)
+          ? profile.targetPositions
+          : []
+        ).forEach((item) => list.push(String(item || "").trim().toLowerCase()));
+        (Array.isArray(profile.skills) ? profile.skills : []).forEach((item) =>
+          list.push(String(item || "").trim().toLowerCase())
+        );
+        return Array.from(new Set(list.filter((item) => item.length >= 2))).slice(
+          0,
+          30
+        );
+      } catch (e) {
+        return [];
+      }
+    },
+    isOnline(meta = {}) {
+      if (meta.online === true || meta.bossOnline === true) return true;
+      const text = String(meta.activeText || meta.activeTime || "");
+      return text.includes("在线") && !text.includes("不在线");
+    },
+    computeScore(meta = {}) {
+      const title = String(meta.title || "").toLowerCase();
+      const company = String(meta.company || "").toLowerCase();
+      const tags = (Array.isArray(meta.tags) ? meta.tags : [])
+        .map((tag) => String(tag || "").toLowerCase())
+        .join(" ");
+      const haystack = `${title} ${tags} ${company}`;
+      const reasons = [];
+      let score = 35;
+
+      const include = Array.isArray(state.includeKeywords)
+        ? state.includeKeywords
+        : [];
+      if (include.length) {
+        const titleHits = include.filter((keyword) =>
+          title.includes(keyword)
+        ).length;
+        const tagHits = include.filter(
+          (keyword) => !title.includes(keyword) && tags.includes(keyword)
+        ).length;
+        if (titleHits) {
+          score += Math.min(32, titleHits * 16);
+          reasons.push(`职位名命中 ${titleHits} 个包含词`);
+        }
+        if (tagHits) {
+          score += Math.min(14, tagHits * 7);
+          reasons.push(`标签命中 ${tagHits} 个包含词`);
+        }
+      } else {
+        score += 8;
+      }
+
+      const resumeKeywords = this.getResumeKeywords();
+      const matchedResumeKeys = [];
+      resumeKeywords.forEach((keyword) => {
+        if (haystack.includes(keyword) && !matchedResumeKeys.includes(keyword)) {
+          matchedResumeKeys.push(keyword);
+        }
+      });
+      if (matchedResumeKeys.length) {
+        score += Math.min(26, matchedResumeKeys.length * 7);
+        reasons.push(
+          `简历技能/意向匹配：${matchedResumeKeys.slice(0, 3).join("、")}`
+        );
+      }
+
+      const tagList = Array.isArray(meta.tags) ? meta.tags.map(String) : [];
+      const positivePattern =
+        /双休|五险一金|六险一金|年终奖|周末双休|不加班|弹性工作|免费三餐|餐补|房补|股票期权|定期体检|带薪年假|补充医疗/;
+      const negativePattern = /单休|大小周|996|无偿加班|长期出差|外包/;
+      const positiveCount = tagList.filter((tag) => positivePattern.test(tag)).length;
+      if (positiveCount) {
+        score += Math.min(8, positiveCount * 4);
+        reasons.push("福利标签较好");
+      }
+      if (tagList.some((tag) => negativePattern.test(tag))) {
+        score -= 10;
+        reasons.push("含单休/加班等标签");
+      }
+
+      const activeText = String(meta.activeText || meta.activeTime || "");
+      if (this.isOnline(meta)) {
+        score += 12;
+        reasons.push("HR 在线");
+      } else {
+        const level =
+          typeof getRecruiterStatusLevel === "function"
+            ? getRecruiterStatusLevel(activeText)
+            : -1;
+        if (level === 1) score += 8;
+        else if (level === 2) score += 5;
+        else if (level === 3) score += 2;
+        if (level >= 1 && level <= 3) {
+          reasons.push(`HR ${activeText.trim()}`);
+        }
+      }
+
+      try {
+        const parsed =
+          typeof parseSalaryText === "function"
+            ? parseSalaryText(meta.salary || "")
+            : null;
+        if (parsed) {
+          const mid = (parsed.min + parsed.max) / 2;
+          if (mid >= 15) score += 4;
+        }
+      } catch (e) {
+        // 忽略薪资解析异常
+      }
+
+      score = Math.max(0, Math.min(100, Math.round(score)));
+      return { score, reasons };
+    },
+    summarize(jobList = []) {
+      let online = 0;
+      let topScore = 0;
+      jobList.forEach((card) => {
+        if (this.isCardOnline(card)) online++;
+        const score = Number(card?.__haitouMatchScore?.score) || 0;
+        if (score > topScore) topScore = score;
+      });
+      return { online, topScore };
+    },
+    isCardOnline(card) {
+      if (!card) return false;
+      if (card.__haitouOnline === true) return true;
+      const apiInfo = card.__bossApiInfo || card.__zlMeta || null;
+      if (!apiInfo) return false;
+      return this.isOnline({
+        online: apiInfo.online === true || apiInfo.bossOnline === true,
+        bossOnline: apiInfo.bossOnline === true,
+        activeText: apiInfo.activeText || apiInfo.activeTime || "",
+      });
+    },
+  };
+
   // BOSS 官方弹窗守护：自动关闭“继续沟通 / 留在此页 / 每日沟通上限”弹窗，避免点击按钮被带到聊天页
   const BOSSModalGuard = {
     started: false,
@@ -16511,10 +18779,8 @@
     isLimitText(text) {
       const t = this.normalize(text);
       if (!t) return false;
-      // 真正的每日上限 / 风控提示：明确提到沟通上限、已用完，或达到上限后出现的「操作频繁」提示
-      return /(?:操作|请求|访问).{0,6}频繁|频繁.{0,4}(?:操作|请求|访问)|(?:沟通|打招呼|投递).{0,12}(?:上限|已用完|用完)|(?:上限|已用完|用完).{0,12}(?:沟通|打招呼|投递)|(?:今日|今天)(?:沟通|打招呼|投递).{0,8}(?:上限|已用完|用完)/.test(
-        t
-      );
+      // 风控 / 上限类提示统一交给 RiskControl 分级：临时频繁、每日上限、验证码、账号安全
+      return RiskControl.isRiskText(t);
     },
 
     isMilestoneText(text) {
@@ -17029,64 +19295,61 @@
     },
 
     triggerLimitStop(noticeText) {
-      const now = Date.now();
-      state.limitReached = true;
-      if (state.limitReached && !state.isRunning && now - this.limitNotifiedAt < 10000) {
-        this.isHandling = false;
-        return true;
-      }
       const normalized = String(noticeText || "").trim();
-      if (now - this.lastLogAt > 1200) {
-        this.lastLogAt = now;
-        if (typeof Core !== "undefined" && Core.log) {
-          Core.log(
-            normalized
-              ? `检测到 BOSS 风控/上限提示：「${normalized.slice(0, 60)}」，已停止海投`
-              : "检测到 BOSS 操作频繁提示，已停止海投"
-          );
-        }
-      }
-      this.finishClose(true, "", true);
+      const effectiveText = normalized || "操作频繁，请稍后再试";
+      const info = RiskControl.classify(effectiveText);
+      // 在关闭弹窗动画结束前先标记待处理风控级别，避免调用方误把本次当成投递成功
+      state.riskPending = info.level !== "none" ? info.level : "cooldown";
+      if (info.level === "daily_limit") state.limitReached = true;
+      RiskControl.handleNotice(effectiveText, "toast");
+      this.isHandling = false;
       return true;
     },
 
-    finishClose(limit, noticeLabel, skipCloseLog = false) {
+    finishClose(limit, noticeLabel, skipCloseLog = false, classification = null, dialogText = "") {
       this.isHandling = false;
 
       const now = Date.now();
-      if (limit) state.limitReached = true;
+      const riskInfo =
+        classification && classification.level
+          ? classification
+          : limit
+          ? RiskControl.classify(dialogText || noticeLabel || "")
+          : { level: "none", label: "", autoResume: false };
       if (!skipCloseLog && now - this.lastLogAt > 1200) {
         this.lastLogAt = now;
         const reason = limit
-          ? "每日沟通上限提示"
+          ? `${riskInfo.label || "风控"}提示`
           : noticeLabel || "页面提示弹窗";
         if (typeof Core !== "undefined" && Core.log) {
           Core.log(`已自动关闭 BOSS 弹窗（${reason}），保持在当前页`);
         }
       }
 
-      if (limit && now - this.limitNotifiedAt > 3000) {
-        this.limitNotifiedAt = now;
-
-        if (state.isRunning) {
-          if (typeof Core !== "undefined" && Core.log) {
-            Core.log("检测到 BOSS 每日沟通已达上限，已自动停止海投，请明天再试");
-          }
-          if (typeof showNotification === "function") {
-            showNotification("检测到 BOSS 每日沟通上限，已自动停止海投", "error");
-          }
-          state.limitReached = true;
-          toggleProcess();
-        } else if (typeof Core !== "undefined" && Core.log) {
-          Core.log("检测到 BOSS 每日沟通已达上限，请明天再试");
-        }
+      if (limit && riskInfo.level !== "none") {
+        const effectiveText =
+          dialogText || noticeLabel || (riskInfo.level === "daily_limit" ? "今日沟通已达上限" : "操作频繁，请稍后再试");
+        RiskControl.handleNotice(effectiveText, "modal");
       }
     },
 
     performClose(dialog, limit, noticeLabel) {
       this.isHandling = true;
-      // 同步标记上限，确保调用方在弹窗关闭动画结束前也不会把本次误记为投递成功
-      if (limit) state.limitReached = true;
+      const dialogText = String(
+        (dialog && (dialog.innerText || dialog.textContent)) || ""
+      ).trim();
+      const classification = limit
+        ? RiskControl.classify(dialogText)
+        : { level: "none", label: "", autoResume: false };
+      // 同步标记：每日上限直接标记 limitReached；临时风控/验证码标记 riskPending，
+      // 确保调用方在弹窗关闭动画结束前也不会把本次误记为投递成功
+      if (limit) {
+        if (classification.level === "daily_limit") {
+          state.limitReached = true;
+        } else if (classification.level !== "none") {
+          state.riskPending = classification.level;
+        }
+      }
 
       // 上限/风控弹窗与沟通进度提示通常只有「好」按钮、没有右上角关闭图标，优先点击确认按钮
       const allowConfirm =
@@ -17102,6 +19365,16 @@
         this.pressEscape();
       }
 
+      const finish = () => {
+        this.finishClose(
+          limit,
+          noticeLabel,
+          false,
+          classification,
+          dialogText
+        );
+      };
+
       setTimeout(() => {
         const stillVisible =
           this.isVisible(dialog) && !dialog.hasAttribute("data-bhp-closed");
@@ -17113,10 +19386,10 @@
             ) {
               this.forceHideDialog(dialog);
             }
-            this.finishClose(limit, noticeLabel);
+            finish();
           }, 250);
         } else {
-          this.finishClose(limit, noticeLabel);
+          finish();
         }
       }, 450);
     },
@@ -17128,10 +19401,20 @@
       if (stayBtn) {
         const dialog = this.findDialogRoot(stayBtn);
         if (dialog) {
-          const text = this.normalize(
+          const rawText = String(
             dialog.innerText || dialog.textContent || ""
-          );
-          const limit = this.isLimitText(text);
+          ).trim();
+          const limit = this.isLimitText(rawText);
+          const stayClassification = limit
+            ? RiskControl.classify(rawText)
+            : { level: "none" };
+          if (
+            stayClassification.level === "captcha" ||
+            stayClassification.level === "security"
+          ) {
+            if (state.isRunning) RiskControl.handleNotice(rawText, "modal");
+            return true;
+          }
           this.performClose(
             dialog,
             limit,
@@ -17147,6 +19430,18 @@
       if (limitEl) {
         const dialog = this.findDialogRoot(limitEl);
         if (dialog) {
+          const rawText = String(
+            dialog.innerText || dialog.textContent || ""
+          ).trim();
+          const limitInfo = RiskControl.classify(rawText);
+          // 验证码 / 安全验证弹窗绝不自动关闭，暂停并提醒人工处理
+          if (
+            limitInfo.level === "captcha" ||
+            limitInfo.level === "security"
+          ) {
+            if (state.isRunning) RiskControl.handleNotice(rawText, "modal");
+            return true;
+          }
           this.performClose(dialog, true);
           return true;
         }
@@ -17165,7 +19460,7 @@
       }
 
       // 真正的风控/上限提示常以 toast 形式出现（如「您的操作过于频繁，休息一会再试吧～」），
-      // 没有弹窗容器也没有按钮，需要单独识别并立即停止海投
+      // 没有弹窗容器也没有按钮，需要单独识别并按级别处理（临时冷却 / 每日上限 / 验证码）
       const toastEl = this.findLimitToastElement();
       if (toastEl) {
         const text = String(
@@ -17182,6 +19477,7 @@
       const now = Date.now();
       if (now - this.lastCheckAt < 400) return;
       this.lastCheckAt = now;
+      if (RiskControl.scan()) return;
       this.tryClose();
     },
 
@@ -17387,35 +19683,101 @@
     },
 
     sortJobListByLocationOrder() {
-      if (
-        !state.locationOrderEnabled ||
-        !Array.isArray(state.locationKeywords) ||
-        state.locationKeywords.length === 0 ||
-        !Array.isArray(state.jobList) ||
-        state.jobList.length === 0
-      ) {
+      if (!Array.isArray(state.jobList) || state.jobList.length === 0) {
         return null;
       }
+      const useRegion =
+        !!state.locationOrderEnabled &&
+        Array.isArray(state.locationKeywords) &&
+        state.locationKeywords.length > 0;
+      const useOnline = state.onlineFirst !== false;
+      const useMatch = state.matchSortEnabled !== false;
+      if (!useRegion && !useOnline && !useMatch) return null;
 
       const entries = state.jobList.map((card, index) => {
         const addressText = card.__bhpLocationText || "";
-        let regionIndex = state.locationKeywords.findIndex((keyword) =>
-          locationMatches(keyword, addressText)
-        );
-        if (regionIndex < 0) regionIndex = state.locationKeywords.length;
-        return { card, index, regionIndex };
+        let regionIndex = 0;
+        if (useRegion) {
+          regionIndex = state.locationKeywords.findIndex((keyword) =>
+            locationMatches(keyword, addressText)
+          );
+          if (regionIndex < 0) regionIndex = state.locationKeywords.length;
+        }
+        return {
+          card,
+          index,
+          regionIndex,
+          onlineRank: useOnline ? (JobRanking.isCardOnline(card) ? 0 : 1) : 0,
+          score: useMatch
+            ? Number(card.__haitouMatchScore?.score) || 0
+            : 0,
+        };
       });
 
-      // 先按目标地区填写顺序分组，同一地区内保持页面原有岗位顺序
+      // 先按目标地区填写顺序分组；同一地区内 HR 在线优先，再按岗位匹配度从高到低，
+      // 分数相同保持页面原有岗位顺序
       entries.sort(
-        (a, b) => a.regionIndex - b.regionIndex || a.index - b.index
+        (a, b) =>
+          (useRegion ? a.regionIndex - b.regionIndex : 0) ||
+          (useOnline ? a.onlineRank - b.onlineRank : 0) ||
+          (useMatch ? b.score - a.score : 0) ||
+          a.index - b.index
       );
       state.jobList = entries.map((entry) => entry.card);
 
+      if (!useRegion) return null;
       return state.locationKeywords.map((keyword, index) => ({
         keyword,
         count: entries.filter((entry) => entry.regionIndex === index).length,
       }));
+    },
+
+    async advanceTaskQueue() {
+      const activeTask = TaskQueue.isManaged()
+        ? TaskQueue.getActiveTask()
+        : null;
+      const finishedName = activeTask?.name || "当前任务";
+      const result = TaskQueue.completeActiveTask();
+      state.jobList = [];
+      state.currentIndex = 0;
+      if (result.done) {
+        const summary = TaskQueue.getSummary();
+        if (summary.isMultiCity) {
+          this.log(
+            `跨城市任务队列已全部完成：${summary.doneTasks}/${summary.totalTasks} 个任务，成功 ${summary.success}，跳过 ${summary.skipped}，失败 ${summary.failed}`
+          );
+          NotifyCenter.notify(
+            `${RiskControl.platformLabel()} 跨城市任务队列已完成`,
+            `共 ${summary.totalTasks} 个任务，成功 ${summary.success}，跳过 ${summary.skipped}，失败 ${summary.failed}，断点已自动归档`,
+            { level: "high", type: "info", tag: "queue-completed", sound: true }
+          );
+        } else {
+          this.log("所有岗位沟通完成，恭喜您即将找到理想工作！");
+          NotifyCenter.notify(
+            `${RiskControl.platformLabel()} 当前页面岗位已全部处理完成`,
+            `成功 ${summary.success}，跳过 ${summary.skipped}，失败 ${summary.failed}`,
+            { level: "info", type: "info", tag: "queue-completed", sound: false }
+          );
+        }
+        state.isRunning = false;
+        updateRunControlButton();
+        updateDailyApplyDisplay();
+        updateRunStatus();
+        renderQueuePanel();
+        return result;
+      }
+      this.log(
+        `任务「${finishedName}」已处理完成，进入下一任务「${result.next.name}」`
+      );
+      if (result.waitingCity) {
+        this.log(
+          `下一任务是城市「${result.waitingCity}」，正在检查当前页面岗位；若页面没有该城市岗位将暂停提醒`
+        );
+      }
+      updateRunControlButton();
+      updateRunStatus();
+      renderQueuePanel();
+      return result;
     },
 
     async processJobList() {
@@ -17428,10 +19790,17 @@
         const cards = Array.from(
           document.querySelectorAll("li.job-card-box")
         );
+        const activeTask = TaskQueue.isManaged()
+          ? TaskQueue.getActiveTask()
+          : null;
+        const queueCity =
+          TaskQueue.usesCityQueue() && activeTask ? activeTask.city || "" : "";
         state.stats.scanned += cards.length;
         let apiStatusSkipped = 0;
         let apiCacheHits = 0;
         let componentMetaHits = 0;
+        let pageCityMatchCount = 0;
+        let resumedSkipped = 0;
 
         state.jobList = cards.filter((card) => {
           const titleText = (
@@ -17501,6 +19870,31 @@
           const apiActiveTime = apiInfo?.activeText || "";
           const prefilterSource =
             apiInfo?.source === "component" ? "页面数据预筛" : "接口预筛";
+          const jobKey = TaskQueue.fingerprint({
+            jobId: jobId || apiInfo?.jobId || "",
+            title: titleText,
+            company: company || apiInfo?.brandName || "",
+            location: addressText,
+            salary: salaryText,
+          });
+          card.__haitouJobKey = jobKey;
+          card.__haitouOnline = JobRanking.isOnline({
+            online: apiInfo?.bossOnline === true,
+            bossOnline: apiInfo?.bossOnline === true,
+            activeText: apiInfo?.activeText || "",
+          });
+
+          // 跨城市队列：当前任务只处理对应城市岗位，其他城市岗位静默留给后续任务
+          if (queueCity) {
+            if (!locationMatches(queueCity, addressText)) return false;
+            pageCityMatchCount++;
+          }
+
+          // 断点续投：已成功/已跳过的岗位不再重复处理
+          if (TaskQueue.isHandled(jobKey, activeTask?.id)) {
+            resumedSkipped++;
+            return false;
+          }
 
           const headhuntingElement = card.querySelector(".job-tag-icon");
           const altText = headhuntingElement ? headhuntingElement.alt : "";
@@ -17509,6 +19903,7 @@
 
           const skip = (reason) => {
             state.stats.skipped++;
+            TaskQueue.markHandled(jobKey, "skipped");
             this.log(`跳过「${title || "未知职位"}」：${reason}`);
             return false;
           };
@@ -17541,6 +19936,45 @@
             !salaryMatches(salaryText, state.salaryMin, state.salaryMax)
           ) {
             return skip(`薪资不匹配（${salaryText || "未知"}）`);
+          }
+
+          const companyFilterText = `${company} ${
+            apiInfo?.brandName || ""
+          }`.toLowerCase();
+          if (
+            state.companyIncludeKeywords.length > 0 &&
+            !state.companyIncludeKeywords.some((keyword) =>
+              companyFilterText.includes(keyword)
+            )
+          ) {
+            return skip("公司不符合包含词");
+          }
+          if (state.companyExcludeKeywords.length > 0) {
+            const companyHit = state.companyExcludeKeywords.find((keyword) =>
+              companyFilterText.includes(keyword)
+            );
+            if (companyHit) {
+              return skip(`公司命中排除词「${companyHit}」`);
+            }
+          }
+
+          const filterTags = OfficialFilter.getCardTags(card, apiInfo);
+          const tagsText = filterTags.join(" ").toLowerCase();
+          if (
+            state.tagIncludeKeywords.length > 0 &&
+            !state.tagIncludeKeywords.some((keyword) =>
+              tagsText.includes(keyword)
+            )
+          ) {
+            return skip("标签不符合包含词");
+          }
+          if (state.tagExcludeKeywords.length > 0) {
+            const tagHit = state.tagExcludeKeywords.find((keyword) =>
+              tagsText.includes(keyword)
+            );
+            if (tagHit) {
+              return skip(`标签命中排除词「${tagHit}」`);
+            }
           }
 
           if (excludeHeadhunters && isHunter) {
@@ -17579,8 +20013,40 @@
             );
           }
 
+          card.__haitouMatchScore = JobRanking.computeScore({
+            title: titleText,
+            company: companyForDedupe,
+            location: addressText,
+            salary: salaryText,
+            tags: filterTags,
+            activeText: apiInfo?.activeText || "",
+            online: card.__haitouOnline === true,
+          });
           return true;
         });
+
+        if (queueCity && pageCityMatchCount === 0) {
+          state.jobList = [];
+          TaskQueue.setWaitingCity(queueCity);
+          this.log(
+            `当前页面未找到「${queueCity}」的岗位，已暂停并保存断点；请将城市切换为「${queueCity}」后点击「继续海投」`
+          );
+          pauseRunForWaitingCity(queueCity);
+          return;
+        }
+        if (queueCity) {
+          const previousWaiting = TaskQueue.clearWaiting();
+          if (previousWaiting) {
+            this.log(`已检测到「${queueCity}」岗位，继续执行任务队列`);
+          }
+        }
+        if (resumedSkipped > 0) {
+          this.log(
+            `断点续投：跳过 ${resumedSkipped} 个已处理岗位（当前任务「${
+              activeTask?.name || queueCity || "全部地区"
+            }」）`
+          );
+        }
 
         const locationOrderCounts = this.sortJobListByLocationOrder();
 
@@ -17602,6 +20068,10 @@
         }
 
         if (!state.jobList.length) {
+          if (TaskQueue.isManaged()) {
+            await this.advanceTaskQueue();
+            return;
+          }
           this.log(`没有符合条件的职位（共扫描 ${cards.length} 个）`);
           toggleProcess();
           return;
@@ -17617,11 +20087,27 @@
               .join(" → ")}`
           );
         }
+        const rankingSummary = JobRanking.summarize(state.jobList);
+        this.log(
+          `智能排序：HR 在线优先 ${
+            state.onlineFirst !== false
+              ? `开启（在线 ${rankingSummary.online} 个）`
+              : "关闭"
+          }，匹配度排序 ${
+            state.matchSortEnabled !== false
+              ? `开启（最高 ${rankingSummary.topScore} 分）`
+              : "关闭"
+          }`
+        );
       }
 
       if (state.currentIndex >= state.jobList.length) {
-        this.resetCycle();
-        state.jobList = [];
+        if (TaskQueue.isManaged()) {
+          await this.advanceTaskQueue();
+        } else {
+          this.resetCycle();
+          state.jobList = [];
+        }
         return;
       }
 
@@ -17642,6 +20128,12 @@
         currentCard.querySelector(".job-name")?.textContent || ""
       ).trim();
       const currentApiInfo = currentCard.__bossApiInfo || null;
+      const currentJobKey = currentCard.__haitouJobKey || "";
+      const markCurrentHandled = (status) => {
+        if (currentJobKey && TaskQueue.isManaged()) {
+          TaskQueue.markHandled(currentJobKey, status);
+        }
+      };
 
       // 运行时再次检查公司去重：同一轮筛选结果中可能出现多家同名公司，或缓存刚被写入
       const runtimeCompany = (
@@ -17657,6 +20149,7 @@
       ) {
         state.stats.skipped++;
         state.currentIndex++;
+        markCurrentHandled("skipped");
         updateDashboard();
         this.log(
           `跳过「${currentTitle || "未知职位"}」：公司「${runtimeCompany}」已投递过（本地缓存去重）`
@@ -17671,7 +20164,7 @@
         CONFIG.OPERATION_INTERVAL * 2 + Math.floor(Math.random() * 600)
       );
 
-      if (!state.isRunning || state.limitReached) return;
+      if (!state.isRunning || state.limitReached || state.riskPause) return;
 
       let activeTime = currentApiInfo?.activeText || "未知";
       const statusSource = currentApiInfo?.activeText ? "接口" : "页面";
@@ -17690,6 +20183,7 @@
       if (!recruiterStatusMatches(activeStatusFilter, activeTime)) {
         state.stats.skipped++;
         updateDashboard();
+        markCurrentHandled("skipped");
         this.log(
           `跳过「${currentTitle || "未知职位"}」：招聘者状态「${activeTime}」不符合（${statusSource}）`
         );
@@ -17710,6 +20204,7 @@
           if (hitKeyword) {
             state.stats.skipped++;
             updateDashboard();
+            markCurrentHandled("skipped");
             this.log(
               `跳过「${currentTitle || "未知职位"}」：职位详情包含排除关键词「${hitKeyword}」`
             );
@@ -17726,6 +20221,7 @@
         state.currentIndex++;
         state.stats.failed++;
         updateDashboard();
+        markCurrentHandled("failed");
         this.log(`投递失败「${currentTitle || "未知职位"}」：未找到沟通按钮`);
         return;
       }
@@ -17735,13 +20231,14 @@
         state.currentIndex++;
         state.stats.skipped++;
         updateDashboard();
+        markCurrentHandled("skipped");
         this.log(
           `跳过「${currentTitle || "未知职位"}」：当前状态为「${btnText || "未知"}」`
         );
         return;
       }
 
-      if (!state.isRunning || state.limitReached) return;
+      if (!state.isRunning || state.limitReached || state.riskPause) return;
 
       state.currentIndex++;
       state.stats.matched++;
@@ -17780,19 +20277,29 @@
               securityIdInfo.securityId,
               securityIdInfo.lid || ""
             );
-            delivered = true;
+            delivered =
+              !state.limitReached &&
+              !state.riskPause &&
+              !state.riskPending &&
+              state.isRunning;
           } catch (error) {
             const errorMessage = String(error?.message || "请求失败");
             if (BOSSModalGuard.isLimitText(errorMessage)) {
-              // 接口本身已返回操作频繁/上限提示，不再回退点击，直接停止海投
+              // 接口本身已返回风控/上限提示，不再回退点击，直接按级别处理
               delivered = false;
-              this.log(`接口投递失败：${errorMessage}，已停止海投`);
+              this.log(
+                `接口投递失败：${errorMessage}，按风控提示处理并暂停/停止`
+              );
               BOSSModalGuard.triggerLimitStop(errorMessage);
             } else {
               this.log(`接口投递失败：${errorMessage}，回退到点击方式`);
               chatBtn.click();
               await this.handleGreetingModal();
-              delivered = !state.limitReached;
+              delivered =
+                !state.limitReached &&
+                !state.riskPause &&
+                !state.riskPending &&
+                state.isRunning;
               if (state.limitReached) {
                 this.log(
                   `已达到 BOSS 每日沟通上限，停止投递「${currentTitle || "未知职位"}」`
@@ -17804,16 +20311,21 @@
           this.log("无法获取securityId，使用点击方式");
           chatBtn.click();
           await this.handleGreetingModal();
-          delivered = true;
+          delivered =
+            !state.limitReached &&
+            !state.riskPause &&
+            !state.riskPending &&
+            state.isRunning;
         }
 
         if (delivered) {
-          if (state.limitReached) {
+          if (state.limitReached || state.riskPause || state.riskPending) {
             this.log(
-              `已达到 BOSS 每日沟通上限，停止投递「${currentTitle || "未知职位"}」`
+              `本次投递因风控提示暂停「${currentTitle || "未知职位"}」，未计入成功`
             );
           } else {
             state.stats.success++;
+            markCurrentHandled("success");
             const dailyCount = incrementDailyApplyCount();
             updateDashboard();
             updateDailyApplyDisplay();
@@ -17861,6 +20373,7 @@
             );
 
             if (isDailyApplyLimitReached()) {
+              TaskQueue.syncStats();
               this.log("今日投递已达上限，自动停止");
               toggleProcess();
             }
@@ -17869,8 +20382,11 @@
 
         await this.delay(CONFIG.OPERATION_INTERVAL);
       } catch (error) {
-        state.stats.failed++;
-        updateDashboard();
+        if (!state.riskPause && !state.limitReached) {
+          state.stats.failed++;
+          updateDashboard();
+          markCurrentHandled("failed");
+        }
         this.log(
           `投递失败「${currentTitle || "未知职位"}」：${error.message}`
         );
@@ -17885,13 +20401,14 @@
       let handledOnce = false;
       for (let i = 0; i < 12; i++) {
         await this.delay(250);
-        if (state.limitReached) return;
+        if (state.limitReached || state.riskPause) return;
         if (BOSSModalGuard.isHandling) continue;
         if (BOSSModalGuard.tryClose()) {
           handledOnce = true;
           if (state.limitReached) return;
           // 等待本次弹窗关闭完成，下一轮再检查是否出现第二层提示或操作频繁 toast
           await this.delay(450);
+          if (state.riskPause) return;
           continue;
         }
         if (!state.isRunning) return;
@@ -18204,6 +20721,43 @@
         this.lastProcessedMessage = signature;
         this.log(`收到 HR 消息: ${cleanedMessage.slice(0, 80)}`);
 
+        const alertWho = [meta.hrName || "HR", meta.company]
+          .filter(Boolean)
+          .join(" · ");
+
+        // 0) 已人工接管的会话：不再自动回复/发简历，只在关键消息时提醒人工
+        const activeTakeover = hrKey ? TakeoverManager.get(hrKey) : null;
+        if (activeTakeover) {
+          const takeoverKeyInfo = KeyMessageDetector.detect(cleanedMessage);
+          if (takeoverKeyInfo) {
+            TakeoverManager.noteKeyMessage(hrKey, {
+              ...meta,
+              reason: takeoverKeyInfo.label,
+              message: cleanedMessage,
+              source: "keyword",
+            });
+            this.log(
+              `人工接管会话收到关键消息（${takeoverKeyInfo.label}）：${cleanedMessage.slice(0, 60)}`
+            );
+            NotifyCenter.notify(
+              `关键消息 · ${takeoverKeyInfo.label}（人工接管中）`,
+              `${alertWho}：${cleanedMessage.slice(0, 60)}`,
+              {
+                level: "high",
+                type: "info",
+                tag: `key-${hrKey || "hr"}`,
+                sound: true,
+              }
+            );
+          } else {
+            this.log("该会话已由人工接管，跳过自动处理与回复");
+          }
+          updateTakeoverUI();
+          updateRunStatus();
+          await this.delay(CONFIG.DELAYS.MEDIUM_SHORT);
+          return;
+        }
+
         // 1) 自动识别 HR 拒绝消息：只记录不回复，结束对话
         const rejection = RejectionDetector.detect(cleanedMessage);
         if (rejection.rejected) {
@@ -18225,6 +20779,43 @@
           );
           await this.delay(CONFIG.DELAYS.MEDIUM_SHORT);
           return;
+        }
+
+        // 1.5) 关键消息识别：面试/到岗/联系方式/录用/薪资等，提醒并可按设置转人工接管
+        const keyInfo = KeyMessageDetector.detect(cleanedMessage);
+        if (keyInfo) {
+          this.log(
+            `关键消息提醒（${keyInfo.label}）：${cleanedMessage.slice(0, 60)}`
+          );
+          NotifyCenter.notify(
+            `关键消息 · ${keyInfo.label}`,
+            `${alertWho}：${cleanedMessage.slice(0, 60)}`,
+            {
+              level: "high",
+              type: "info",
+              tag: `key-${hrKey || "hr"}`,
+              sound: true,
+            }
+          );
+          if (settings.autoTakeoverOnKeyMessage !== false && hrKey) {
+            TakeoverManager.noteKeyMessage(hrKey, {
+              ...meta,
+              hrKey,
+              reason: keyInfo.label,
+              message: cleanedMessage,
+              source: "keyword",
+              hrName: meta.hrName || "",
+              company: meta.company || "",
+              jobTitle: meta.jobTitle || "",
+            });
+            this.log(
+              "已自动转人工接管并暂停该会话的自动回复，请人工跟进 HR 的关键消息"
+            );
+            updateTakeoverUI();
+            updateRunStatus();
+            await this.delay(CONFIG.DELAYS.MEDIUM_SHORT);
+            return;
+          }
         }
 
         // 2) HR 提到“简历”：自动同意简历请求卡片或智能匹配发送附件简历
@@ -18352,6 +20943,10 @@
           this.log("该对话已结束（HR 已拒绝/已婉拒），跳过回复");
           return false;
         }
+        if (hrKey && TakeoverManager.isTakenOver(hrKey)) {
+          this.log("该会话已由人工接管，跳过 AI 自动回复");
+          return false;
+        }
 
         const today = new Date().toISOString().split("T")[0];
         if (state.ai.lastAiDate !== today) {
@@ -18414,6 +21009,39 @@
             }`
           );
           return true;
+        }
+
+        // AI 判断 HR 有约面试意向：关键消息提醒，并按设置自动转人工接管
+        if (judgment.inviteInterview) {
+          const alertWho = [hrName || "HR", company].filter(Boolean).join(" · ");
+          this.log("关键消息提醒：AI 判断 HR 有约面试意向");
+          NotifyCenter.notify(
+            "关键消息 · 约面试意向",
+            `${alertWho}：${String(lastMessage || "").slice(0, 60)}`,
+            {
+              level: "high",
+              type: "info",
+              tag: `key-${hrKey || "hr"}`,
+              sound: true,
+            }
+          );
+          if (settings.autoTakeoverOnKeyMessage !== false && hrKey) {
+            TakeoverManager.noteKeyMessage(hrKey, {
+              company,
+              hrName,
+              hrKey,
+              jobTitle,
+              reason: "AI 判断约面试",
+              message: lastMessage || "",
+              source: "ai",
+            });
+            this.log(
+              "已自动转人工接管并暂停自动回复，请人工确认面试时间并回复 HR"
+            );
+            updateTakeoverUI();
+            updateRunStatus();
+            return true;
+          }
         }
 
         // AI 判断需要发送简历：智能匹配岗位并发送附件简历
@@ -19204,10 +21832,49 @@
   };
 
   function toggleProcess() {
-    if (!state.isRunning) {
-      ActivationManager.refreshActivation();
+    if (state.isRunning) {
+      state.isRunning = false;
+      state.currentIndex = 0;
+      if (TaskQueue.isManaged()) TaskQueue.syncStats();
+      updateRunControlButton();
+      updateDailyApplyDisplay();
+      updateRunStatus();
+      // 停止后保留实时动态日志与断点进度，后续可点击「继续海投」接着投
+      return;
     }
-    if (!state.isRunning && isDailyApplyLimitReached()) {
+
+    ActivationManager.refreshActivation();
+
+    const pause = state.riskPause;
+    if (pause && pause.level === "daily_limit") {
+      showNotification("今日沟通已达上限，请明天再试", "error");
+      updateRunStatus();
+      return;
+    }
+    if (pause && pause.requiresManual) {
+      const challenge = RiskControl.detectChallenge();
+      if (challenge) {
+        Core.log("仍检测到安全验证/验证码，请先人工完成验证后再点击继续");
+        showNotification("仍检测到安全验证，请完成验证后再继续", "error");
+        updateRunStatus();
+        return;
+      }
+      Core.log("已完成人工验证，解除暂停并继续任务");
+      RiskControl.clearPause();
+    } else {
+      const challenge = RiskControl.detectChallenge();
+      if (challenge) {
+        state.riskPending = "captcha";
+        RiskControl.handleNotice(
+          challenge.text || "请完成安全验证",
+          "challenge"
+        );
+        return;
+      }
+      if (pause) RiskControl.clearPause();
+    }
+
+    if (isDailyApplyLimitReached()) {
       state.comments.isCommentMode = false;
       const logPanel = document.querySelector("#pro-log");
       if (logPanel) {
@@ -19225,166 +21892,254 @@
       return;
     }
 
-    state.isRunning = !state.isRunning;
+    if (settings.desktopNotify !== false) {
+      NotifyCenter.requestPermission();
+    }
 
-    if (state.isRunning) {
-      state.comments.isCommentMode = false;
-      state.limitReached = false;
-      state.jobList = [];
-      Core.humanizeState = {
-        actions: 0,
-        nextRest: 6 + Math.floor(Math.random() * 6),
-      };
-      resetRunStats();
-      updateDailyApplyDisplay();
+    state.isRunning = true;
+    state.comments.isCommentMode = false;
+    state.limitReached = false;
+    state.riskPending = "";
+    state.jobList = [];
+    Core.humanizeState = {
+      actions: 0,
+      nextRest: 6 + Math.floor(Math.random() * 6),
+    };
 
-      state.includeKeywords = splitKeywords(elements.includeInput?.value);
-      state.excludeKeywords = splitKeywords(elements.excludeInput?.value);
-      state.detailExcludeKeywords = splitKeywords(
-        elements.detailExcludeInput?.value
+    state.includeKeywords = splitKeywords(elements.includeInput?.value);
+    state.excludeKeywords = splitKeywords(elements.excludeInput?.value);
+    state.detailExcludeKeywords = splitKeywords(
+      elements.detailExcludeInput?.value
+    );
+    state.companyIncludeKeywords = splitKeywords(
+      elements.companyIncludeInput?.value
+    );
+    state.companyExcludeKeywords = splitKeywords(
+      elements.companyExcludeInput?.value
+    );
+    state.tagIncludeKeywords = splitKeywords(elements.tagIncludeInput?.value);
+    state.tagExcludeKeywords = splitKeywords(elements.tagExcludeInput?.value);
+    state.locationKeywords = splitKeywords(elements.locationInput?.value);
+    state.locationOrderEnabled = elements.locationOrderInput
+      ? !!elements.locationOrderInput.checked
+      : state.locationOrderEnabled !== false;
+    state.resumeEnabled = elements.resumeEnabledInput
+      ? !!elements.resumeEnabledInput.checked
+      : state.resumeEnabled !== false;
+    state.onlineFirst = elements.onlineFirstInput
+      ? !!elements.onlineFirstInput.checked
+      : state.onlineFirst !== false;
+    state.matchSortEnabled = elements.matchSortInput
+      ? !!elements.matchSortInput.checked
+      : state.matchSortEnabled !== false;
+    state.salaryMin = parseSalaryInput(elements.salaryMinInput?.value);
+    state.salaryMax = parseSalaryInput(elements.salaryMaxInput?.value);
+
+    if (
+      state.salaryMin != null &&
+      state.salaryMax != null &&
+      state.salaryMin > state.salaryMax
+    ) {
+      [state.salaryMin, state.salaryMax] = [
+        state.salaryMax,
+        state.salaryMin,
+      ];
+    }
+
+    saveFilterPreferences();
+
+    const resumeInfo = TaskQueue.prepare({
+      resumeEnabled: state.resumeEnabled !== false,
+    });
+    if (resumeInfo.resumed) {
+      state.stats = Object.assign(
+        TaskQueue.emptyStats(),
+        resumeInfo.snapshot?.stats || {}
       );
-      state.locationKeywords = splitKeywords(elements.locationInput?.value);
-      state.locationOrderEnabled = elements.locationOrderInput
-        ? !!elements.locationOrderInput.checked
-        : state.locationOrderEnabled !== false;
-      state.salaryMin = parseSalaryInput(elements.salaryMinInput?.value);
-      state.salaryMax = parseSalaryInput(elements.salaryMaxInput?.value);
+    } else {
+      resetRunStats();
+    }
+    updateRunControlButton();
+    updateDailyApplyDisplay();
+    renderQueuePanel();
 
-      if (
-        state.salaryMin != null &&
-        state.salaryMax != null &&
-        state.salaryMin > state.salaryMax
-      ) {
-        [state.salaryMin, state.salaryMax] = [
-          state.salaryMax,
-          state.salaryMin,
-        ];
-      }
-
-      saveFilterPreferences();
-
-      elements.controlBtn.textContent = "停止海投";
-      elements.controlBtn.classList.add("is-running");
-
-      const logPanel = document.querySelector("#pro-log");
+    const logPanel = document.querySelector("#pro-log");
+    if (!resumeInfo.resumed) {
       if (logPanel) {
         logPanel.classList.remove("is-comments");
         logPanel.innerHTML = "";
       }
       if (elements.logSearchInput) elements.logSearchInput.value = "";
-
-      const startTime = new Date();
-      const salaryLog =
-        state.salaryMin != null || state.salaryMax != null
-          ? `${state.salaryMin != null ? state.salaryMin : 0}K - ${
-              state.salaryMax != null ? state.salaryMax : "不限"
-            }K`
-          : "不限";
-
-      Core.log(`开始自动海投，时间：${startTime.toLocaleTimeString()}`);
-      Core.log(
-        `筛选条件：包含【${
-          state.includeKeywords.join("、") || "不限"
-        }】，排除【${state.excludeKeywords.join("、") || "不限"}】，地区【${
-          state.locationKeywords.join("、") || "不限"
-        }】，薪资【${salaryLog}】，详情排除【${
-          state.detailExcludeKeywords.join("、") || "不限"
-        }】`
-      );
-      if (state.locationOrderEnabled && state.locationKeywords.length > 0) {
-        Core.log(
-          `地区顺序投递：开启，按「${state.locationKeywords.join(
-            " → "
-          )}」的顺序逐地区投递`
-        );
-      } else if (
-        !state.locationOrderEnabled &&
-        state.locationKeywords.length > 1
-      ) {
-        Core.log("地区顺序投递：关闭，按页面原顺序投递");
-      }
-
-      const dailyLimit = getDailyApplyLimit();
-      const dailyLog =
-        dailyLimit > 0
-          ? `${getDailyApplyCount()}/${dailyLimit}`
-          : "不限";
-      let randomDelayLog = "关闭";
-      if (settings.randomDelayEnabled) {
-        let minDelay = Number(settings.randomDelayMin) || 0;
-        let maxDelay = Number(settings.randomDelayMax) || 0;
-        if (minDelay > maxDelay) {
-          [minDelay, maxDelay] = [maxDelay, minDelay];
-        }
-        randomDelayLog = `${minDelay}-${maxDelay} 秒`;
-      }
-      Core.log(
-        `今日投递：${dailyLog}，随机延迟：${randomDelayLog}，接口缓存：${APIInterceptor.getCacheSize()} 个岗位`
-      );
-      Core.log(
-        `官方筛选：经验【${settings.officialExperience || "不限"}】，学历【${
-          settings.officialEducation || "不限"
-        }】；公司去重：${
-          state.activation.isActivated && settings.dedupeCompanies
-            ? "开启"
-            : "关闭"
-        }；拟人化节奏：${settings.humanizeMode !== false ? "开启" : "关闭"}`
-      );
-
-      Core.startProcessing();
-    } else {
-      elements.controlBtn.textContent = "启动海投";
-      elements.controlBtn.classList.remove("is-running");
-
-      state.isRunning = false;
-      state.currentIndex = 0;
-      updateDailyApplyDisplay();
-
-      // 停止后保留实时动态日志便于搜索与复盘；点击职位卡片时仍会切换显示公司评论
+    } else if (logPanel) {
+      logPanel.classList.remove("is-comments");
     }
+
+    const startTime = new Date();
+    const salaryLog =
+      state.salaryMin != null || state.salaryMax != null
+        ? `${state.salaryMin != null ? state.salaryMin : 0}K - ${
+            state.salaryMax != null ? state.salaryMax : "不限"
+          }K`
+        : "不限";
+
+    Core.log(`开始自动海投，时间：${startTime.toLocaleTimeString()}`);
+    if (resumeInfo.resumed) {
+      const taskLabel = resumeInfo.task
+        ? `「${resumeInfo.task.name}」`
+        : "已保存任务";
+      const handledCount = resumeInfo.task?.handled
+        ? Object.keys(resumeInfo.task.handled).length
+        : 0;
+      Core.log(
+        `断点续投：已恢复当前任务${taskLabel}，累计成功 ${state.stats.success}，跳过 ${state.stats.skipped}，失败 ${state.stats.failed}，已处理岗位 ${handledCount} 个`
+      );
+      if (resumeInfo.waitingCity) {
+        Core.log(
+          `等待切换城市：请将页面城市切换为「${resumeInfo.waitingCity}」后继续`
+        );
+      }
+    }
+    Core.log(
+      `筛选条件：包含【${
+        state.includeKeywords.join("、") || "不限"
+      }】，排除【${state.excludeKeywords.join("、") || "不限"}】，地区【${
+        state.locationKeywords.join("、") || "不限"
+      }】，薪资【${salaryLog}】，详情排除【${
+        state.detailExcludeKeywords.join("、") || "不限"
+      }】`
+    );
+    Core.log(
+      `公司与标签筛选：公司包含【${
+        state.companyIncludeKeywords.join("、") || "不限"
+      }】，公司排除【${
+        state.companyExcludeKeywords.join("、") || "不限"
+      }】，标签包含【${
+        state.tagIncludeKeywords.join("、") || "不限"
+      }】，标签排除【${state.tagExcludeKeywords.join("、") || "不限"}】`
+    );
+
+    if (TaskQueue.usesCityQueue()) {
+      const names = TaskQueue.getTasks().map((task) => task.name);
+      Core.log(
+        `跨城市任务队列：${names.join(" → ")}${
+          TaskQueue.isMultiCity() ? `（共 ${names.length} 个城市）` : ""
+        }，${state.resumeEnabled !== false ? "断点续投开启" : "断点续投关闭"}`
+      );
+    } else if (
+      state.locationKeywords.length > 0 &&
+      !state.locationOrderEnabled
+    ) {
+      Core.log(
+        `跨城市任务队列：关闭，按页面原顺序投递${
+          state.resumeEnabled !== false ? "，断点续投开启" : ""
+        }`
+      );
+    } else {
+      Core.log(
+        `任务队列：单页模式，${state.resumeEnabled !== false ? "断点续投开启" : "断点续投关闭"}`
+      );
+    }
+
+    const dailyLimit = getDailyApplyLimit();
+    const dailyLog =
+      dailyLimit > 0
+        ? `${getDailyApplyCount()}/${dailyLimit}`
+        : "不限";
+    let randomDelayLog = "关闭";
+    if (settings.randomDelayEnabled) {
+      let minDelay = Number(settings.randomDelayMin) || 0;
+      let maxDelay = Number(settings.randomDelayMax) || 0;
+      if (minDelay > maxDelay) {
+        [minDelay, maxDelay] = [maxDelay, minDelay];
+      }
+      randomDelayLog = `${minDelay}-${maxDelay} 秒`;
+    }
+    Core.log(
+      `今日投递：${dailyLog}，随机延迟：${randomDelayLog}，接口缓存：${APIInterceptor.getCacheSize()} 个岗位`
+    );
+    Core.log(
+      `官方筛选：经验【${settings.officialExperience || "不限"}】，学历【${
+        settings.officialEducation || "不限"
+      }】；公司去重：${
+        state.activation.isActivated && settings.dedupeCompanies
+          ? "开启"
+          : "关闭"
+      }；拟人化节奏：${settings.humanizeMode !== false ? "开启" : "关闭"}；排序：${
+        state.onlineFirst !== false ? "HR 在线优先" : "在线优先关闭"
+      } / ${state.matchSortEnabled !== false ? "匹配度排序" : "匹配度排序关闭"}`
+    );
+
+    updateRunStatus();
+    Core.startProcessing();
   }
 
   function toggleChatProcess() {
-    state.isRunning = !state.isRunning;
-
     if (state.isRunning) {
-      ActivationManager.refreshActivation();
-      elements.controlBtn.textContent = "停止智能聊天";
-      elements.controlBtn.classList.add("is-running");
-
-      const startTime = new Date();
-      Core.log(`开始智能聊天，时间：${startTime.toLocaleTimeString()}`);
-
-      if (settings.autoReply) {
-        const chatConfig = AIService.getConfig();
-        if (!state.activation.isActivated) {
-          Core.log("提示：AI 回复为 VIP 功能，当前未激活，仅执行基础聊天流程");
-        } else if (
-          !chatConfig.baseUrl ||
-          !chatConfig.apiKey ||
-          !chatConfig.model
-        ) {
-          Core.log(
-            "提示：AI 接口未配置完整，请在设置中心填写 API 地址、API Key 和模型名称"
-          );
-        }
-      }
-
-      Core.startProcessing();
-    } else {
-      elements.controlBtn.textContent = "开始智能聊天";
-      elements.controlBtn.classList.remove("is-running");
-
       state.isRunning = false;
-
       if (Core.messageObserver) {
         Core.messageObserver.disconnect();
         Core.messageObserver = null;
       }
-
+      updateRunControlButton();
+      updateRunStatus();
       const stopTime = new Date();
       Core.log(`停止智能聊天，时间：${stopTime.toLocaleTimeString()}`);
+      return;
     }
+
+    ActivationManager.refreshActivation();
+    const pause = state.riskPause;
+    if (pause && pause.requiresManual) {
+      const challenge = RiskControl.detectChallenge();
+      if (challenge) {
+        Core.log("仍检测到安全验证/验证码，请先人工完成验证后再点击继续聊天");
+        showNotification("仍检测到安全验证，请完成验证后再继续", "error");
+        updateRunStatus();
+        return;
+      }
+      Core.log("已完成人工验证，解除暂停并继续智能聊天");
+      RiskControl.clearPause();
+    } else {
+      const challenge = RiskControl.detectChallenge();
+      if (challenge) {
+        state.riskPending = "captcha";
+        RiskControl.handleNotice(
+          challenge.text || "请完成安全验证",
+          "challenge"
+        );
+        return;
+      }
+      if (pause) RiskControl.clearPause();
+    }
+
+    if (settings.desktopNotify !== false) {
+      NotifyCenter.requestPermission();
+    }
+    state.isRunning = true;
+    state.limitReached = false;
+    state.riskPending = "";
+    updateRunControlButton();
+
+    const startTime = new Date();
+    Core.log(`开始智能聊天，时间：${startTime.toLocaleTimeString()}`);
+
+    if (settings.autoReply) {
+      const chatConfig = AIService.getConfig();
+      if (!state.activation.isActivated) {
+        Core.log("提示：AI 回复为 VIP 功能，当前未激活，仅执行基础聊天流程");
+      } else if (
+        !chatConfig.baseUrl ||
+        !chatConfig.apiKey ||
+        !chatConfig.model
+      ) {
+        Core.log(
+          "提示：AI 接口未配置完整，请在设置中心填写 API 地址、API Key 和模型名称"
+        );
+      }
+    }
+
+    updateRunStatus();
+    Core.startProcessing();
   }
 
   const STORAGE = {
@@ -20673,6 +23428,18 @@
     const autoReplyInput = document.getElementById("toggle-auto-reply-mode");
     if (autoReplyInput) {
       autoReplyInput.checked = settings.autoReply;
+    }
+
+    const desktopNotifyInput = document.getElementById("toggle-desktop-notify");
+    if (desktopNotifyInput) {
+      desktopNotifyInput.checked = settings.desktopNotify !== false;
+    }
+
+    const autoTakeoverInput = document.getElementById(
+      "toggle-auto-takeover-key-message"
+    );
+    if (autoTakeoverInput) {
+      autoTakeoverInput.checked = settings.autoTakeoverOnKeyMessage !== false;
     }
 
     const autoSendResumeInput = document.getElementById("toggle-auto-send-resume");
