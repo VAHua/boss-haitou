@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-BOSS直聘海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.18.1
+// @version      2.9.18.2
 // @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、定时投递、投递完成后自动关机、弹窗自动关闭、跨城市任务队列与断点续投、风控分级与验证码暂停通知、HR 在线优先与匹配度排序、关键消息提醒与人工接管、日志导出与运行状态、配置备份与 Android 模块互通、诊断与帮助中心
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -12,6 +12,7 @@
 // @homepageURL  https://github.com/VAHua/boss-haitou
 // @supportURL   https://github.com/VAHua/boss-haitou/issues
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @run-at       document-start
 // @icon         https://www.zhipin.com/favicon.ico
 // @connect      vah-activation.dtvery666666.workers.dev
@@ -363,7 +364,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.18.1",
+    version: "2.9.18.2",
     copyright: "© 2026 VAH",
   };
 
@@ -15674,17 +15675,13 @@
   }
 
   function setActiveTab(tab, panel) {
-    document
-      .querySelectorAll("#boss-settings-dialog .settings-tab")
+    const dialog = document.getElementById("boss-settings-dialog") || document;
+    dialog
+      .querySelectorAll(".settings-tab")
       .forEach((t) => t.classList.remove("active"));
 
-    [
-      "ai-settings-panel",
-      "advanced-settings-panel",
-      "analytics-settings-panel",
-    ].forEach((id) => {
-      const target = document.getElementById(id);
-      if (target) target.style.display = "none";
+    dialog.querySelectorAll(".bhp-tab-panel").forEach((target) => {
+      target.style.display = "none";
     });
 
     tab.classList.add("active");
@@ -15733,6 +15730,8 @@
     HOMEPAGE_URL: "https://github.com/VAHua/boss-haitou",
     CHECK_INTERVAL: 30 * 60 * 1000,
     DISMISS_KEY: "vah_update_dismissed_version",
+    CHANGELOG_URL:
+      "https://github.com/VAHua/boss-haitou/blob/main/README.md#%E6%9B%B4%E6%96%B0%E6%97%A5%E5%BF%97",
   };
 
   const AutoUpdate = {
@@ -15740,6 +15739,61 @@
     checking: false,
     notifiedVersion: "",
     timer: null,
+
+    notifyUpdatedVersion() {
+      const versionKey = "vah_last_run_version";
+      let previous = "";
+      try {
+        previous =
+          localStorage.getItem(versionKey) ||
+          localStorage.getItem(STORAGE.UPDATE_NOTES_SEEN) ||
+          "";
+      } catch (e) {
+        return;
+      }
+      if (!previous) {
+        try {
+          localStorage.setItem(versionKey, BRAND.version);
+        } catch (e) {
+          // 忽略存储异常
+        }
+        return;
+      }
+      try {
+        localStorage.setItem(versionKey, BRAND.version);
+      } catch (e) {
+        // 忽略存储异常
+      }
+      if (previous === BRAND.version) return;
+      if (this.compareVersions(BRAND.version, previous) <= 0) return;
+      let opened = false;
+      try {
+        if (typeof GM_openInTab === "function") {
+          GM_openInTab(AUTO_UPDATE.CHANGELOG_URL, {
+            active: true,
+            insert: true,
+            setParent: true,
+          });
+          opened = true;
+        } else {
+          const tab = window.open(
+            AUTO_UPDATE.CHANGELOG_URL,
+            "_blank",
+            "noopener,noreferrer"
+          );
+          opened = !!tab;
+        }
+      } catch (e) {
+        opened = false;
+      }
+      if (opened) {
+        try {
+          localStorage.setItem(STORAGE.UPDATE_NOTES_SEEN, BRAND.version);
+        } catch (e) {
+          // 忽略存储异常
+        }
+      }
+    },
 
     start() {
       setTimeout(() => this.check(false), 1800);
@@ -25422,6 +25476,10 @@
   };
 
   const RELEASE_NOTES = {
+    "2.9.18.2": [
+      "修复：设置页面进入「数据与帮助」后无法切回其他标签页的问题",
+      "新增：脚本更新后首次打开招聘页面时自动打开 GitHub 更新日志标签页提示更新"
+    ],
     "2.9.15.0": [
       "改进：与 Android 模块 JSON 备份互通新增每日开始投递时间、投递工作日字段的双向同步",
       "改进：Android 模块同步新增每日开始投递时间与投递工作日设置，与脚本保持一致"
@@ -25935,6 +25993,7 @@
   async function init() {
     try {
       installScrollIsolation();
+      AutoUpdate.notifyUpdatedVersion();
       APIInterceptor.init();
 
       await ActivationManager.initializeActivation();
