@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-BOSS直聘海投助手
 // @namespace    vah-haitou-assistant
-// @version      2.9.15.0
+// @version      2.9.16.0
 // @description  VAH 出品的 BOSS 直聘智能筛选与批量投递助手：多维筛选、官方经验学历过滤、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、投递数据可视化、定时投递、投递完成后自动关机、弹窗自动关闭、跨城市任务队列与断点续投、风控分级与验证码暂停通知、HR 在线优先与匹配度排序、关键消息提醒与人工接管、日志导出与运行状态、配置备份与 Android 模块互通、诊断与帮助中心
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -363,7 +363,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "2.9.15.0",
+    version: "2.9.16.0",
     copyright: "© 2026 VAH",
   };
 
@@ -405,6 +405,24 @@
             {
               label: "GitHub",
               url: "https://github.com/VAHua/zhilian-haitou",
+            },
+          ],
+        },
+        {
+          name: "AI-猎聘海投助手",
+          desc: "猎聘 · 液态玻璃 AI 求职工作台",
+          links: [
+            {
+              label: "Greasy Fork",
+              url: "https://greasyfork.org/zh-CN/scripts/613712-ai-%E7%8C%8E%E8%81%98%E6%B5%B7%E6%8A%95%E5%8A%A9%E6%89%8B",
+            },
+            {
+              label: "ScriptCat",
+              url: "https://scriptcat.org/zh-CN/script-show-page/9923",
+            },
+            {
+              label: "GitHub",
+              url: "https://github.com/VAHua/liepin-haitou",
             },
           ],
         },
